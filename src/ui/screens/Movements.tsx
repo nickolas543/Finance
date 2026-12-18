@@ -1,0 +1,161 @@
+import { useState } from 'react'
+import { sortCategories } from '../../domain/categories'
+import { formatPEN, parseAmountToCents } from '../../domain/money'
+import { normalize } from '../../domain/parser/normalize'
+import type { Category, Kind, Movement } from '../../domain/types'
+import { useApp, useRows } from '../AppContext'
+import { Money } from '../components/Money'
+
+type KindFilter = 'all' | Kind
+
+function Editor({ m, cats, onClose }: { m: Movement; cats: Category[]; onClose: () => void }) {
+  const { repo } = useApp()
+  const [amount, setAmount] = useState((m.amountCents / 100).toFixed(2))
+  const [description, setDescription] = useState(m.description)
+  const [categoryId, setCategoryId] = useState(m.categoryId)
+  const [date, setDate] = useState(m.date)
+  const [confirming, setConfirming] = useState(false)
+  const cents = parseAmountToCents(amount)
+
+  async function save() {
+    if (!cents) return
+    await repo.put<Movement>('movements', { ...m, amountCents: cents, description, categoryId, date })
+    onClose()
+  }
+
+  async function remove() {
+    await repo.softDelete('movements', m.id)
+    onClose()
+  }
+
+  return (
+    <section className="card" aria-label="Editar movimiento">
+      <h2>Editar {m.kind === 'expense' ? 'gasto' : 'ingreso'}</h2>
+      {m.rawText && <p className="muted">Escribiste: “{m.rawText}”</p>}
+      <label className="field">
+        <span>Monto</span>
+        <input className="input" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} />
+      </label>
+      <label className="field">
+        <span>Descripción</span>
+        <input className="input" value={description} onChange={e => setDescription(e.target.value)} />
+      </label>
+      <label className="field">
+        <span>Categoría del movimiento</span>
+        <select className="input" value={categoryId} onChange={e => setCategoryId(e.target.value)}>
+          {cats.filter(c => c.kind === m.kind).map(c => (
+            <option key={c.id} value={c.id}>{c.icon} {c.name}</option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        <span>Fecha</span>
+        <input className="input" type="date" value={date} onChange={e => setDate(e.target.value || date)} />
+      </label>
+      {confirming ? (
+        <div className="card" style={{ background: 'var(--danger-soft)' }}>
+          <p>Este movimiento irá a la papelera. Podrás recuperarlo durante 30 días.</p>
+          <div className="actions">
+            <button type="button" className="btn btn--danger" onClick={() => void remove()}>Sí, eliminar</button>
+            <button type="button" className="btn" onClick={() => setConfirming(false)}>No</button>
+          </div>
+        </div>
+      ) : (
+        <div className="actions">
+          <button type="button" className="btn btn--primary" disabled={!cents} onClick={() => void save()}>Guardar cambios</button>
+          <button type="button" className="btn" onClick={onClose}>Cancelar</button>
+          <button type="button" className="btn btn--danger" onClick={() => setConfirming(true)}>Eliminar</button>
+        </div>
+      )}
+    </section>
+  )
+}
+
+export function Movements() {
+  const { repo } = useApp()
+  const movements = useRows<Movement>('movements', { includeDeleted: true })
+  const cats = sortCategories(useRows<Category>('categories') ?? [])
+  const [q, setQ] = useState('')
+  const [catId, setCatId] = useState('')
+  const [kind, setKind] = useState<KindFilter>('all')
+  const [trash, setTrash] = useState(false)
+  const [editing, setEditing] = useState<Movement | null>(null)
+
+  if (!movements) return <p className="loading">Cargando…</p>
+  const catById = new Map(cats.map(c => [c.id, c]))
+
+  if (editing) return <Editor m={editing} cats={cats} onClose={() => setEditing(null)} />
+
+  const nq = normalize(q.trim())
+  const shown = movements
+    .filter(m => (trash ? m.deletedAt !== null : m.deletedAt === null))
+    .filter(m => kind === 'all' || m.kind === kind)
+    .filter(m => !catId || m.categoryId === catId)
+    .filter(m => {
+      if (!nq) return true
+      const hay = normalize(`${m.description} ${catById.get(m.categoryId)?.name ?? ''} ${m.rawText ?? ''} ${formatPEN(m.amountCents)}`)
+      return hay.includes(nq)
+    })
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+  const trashCount = movements.filter(m => m.deletedAt !== null).length
+
+  return (
+    <section>
+      <h1>{trash ? 'Papelera' : 'Movimientos'}</h1>
+      <div className="tabs" role="tablist">
+        {(['all', 'expense', 'income'] as const).map(k => (
+          <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)}>
+            {k === 'all' ? 'Todos' : k === 'expense' ? 'Gastos' : 'Ingresos'}
+          </button>
+        ))}
+      </div>
+      <div className="row" style={{ flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+        <label className="field grow">
+          <span>Buscar</span>
+          <input className="input" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Ej: taxi, pensión, 50" />
+        </label>
+        <label className="field grow">
+          <span>Categoría</span>
+          <select className="input" value={catId} onChange={e => setCatId(e.target.value)}>
+            <option value="">Todas</option>
+            {cats.map(c => (
+              <option key={c.id} value={c.id}>{c.icon} {c.name}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <div className="card">
+        {shown.length === 0 ? (
+          <p className="empty">No hay movimientos con esos filtros.</p>
+        ) : (
+          <ul className="list" aria-label="Movimientos">
+            {shown.map(m => {
+              const c = catById.get(m.categoryId)
+              return (
+                <li key={m.id}>
+                  <span className="list__icon" aria-hidden="true">{c?.icon}</span>
+                  <div className="list__main">
+                    <p className="list__title">{m.description || c?.name}</p>
+                    <p className="list__sub">{m.date} · {c?.name}</p>
+                  </div>
+                  <span className={`list__amount ${m.kind === 'income' ? 'pos' : ''}`}>
+                    {m.kind === 'income' ? '+' : '−'}<Money cents={m.amountCents} />
+                  </span>
+                  {trash ? (
+                    <button type="button" className="btn btn--small" onClick={() => void repo.restore('movements', m.id)}>Restaurar</button>
+                  ) : (
+                    <button type="button" className="btn btn--small" aria-label={`Editar ${m.description}`} onClick={() => setEditing(m)}>✏️</button>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </div>
+      <button type="button" className="btn" onClick={() => setTrash(t => !t)}>
+        {trash ? '← Volver a movimientos' : `🗑️ Papelera (${trashCount})`}
+      </button>
+    </section>
+  )
+}
