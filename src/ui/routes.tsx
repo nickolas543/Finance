@@ -4,6 +4,7 @@ import { Dashboard } from './screens/Dashboard'
 import { Movements } from './screens/Movements'
 import { Stats } from './screens/Stats'
 import { Debts } from './screens/Debts'
+import { Bills } from './screens/Bills'
 
 function Pending({ name }: { name: string }) {
   return <h1>{name}</h1>
@@ -16,7 +17,7 @@ export const AppRoutes = (
     <Route path="movimientos" element={<Movements />} />
     <Route path="estadisticas" element={<Stats />} />
     <Route path="deudas" element={<Debts />} />
-    <Route path="pagos" element={<Pending name="Pagos" />} />
+    <Route path="pagos" element={<Bills />} />
     <Route path="reporte" element={<Pending name="Reporte" />} />
     <Route path="ajustes" element={<Pending name="Ajustes" />} />
   </>
