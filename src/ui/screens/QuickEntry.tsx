@@ -1,0 +1,165 @@
+import { useRef, useState, type FormEvent } from 'react'
+import { periodOf } from '../../domain/dates'
+import { formatPEN, parseAmountToCents } from '../../domain/money'
+import { normalize, trimPunct } from '../../domain/parser/normalize'
+import { CONFIDENCE_THRESHOLD, parseEntry, type ParsedEntry } from '../../domain/parser/parseEntry'
+import { categoryTotal } from '../../domain/stats'
+import type { Category, Kind, Movement } from '../../domain/types'
+import { useApp, useRows } from '../AppContext'
+import { useSpeech } from '../hooks/useSpeech'
+
+export type RemoteParse = (text: string, cats: Category[], today: string) => Promise<ParsedEntry | null>
+
+type Draft = ParsedEntry & { raw: string; parsedCategoryId: string | null; amountText: string }
+
+const STOP = new Set(['gaste', 'pague', 'compre', 'en', 'de', 'del', 'el', 'la', 'los', 'las', 'me', 'mi', 'un', 'una', 'y', 'por', 'para'])
+
+/** Palabra principal de la descripción, para aprenderla como palabra clave. */
+function mainWord(description: string): string | null {
+  const w = description.split(/\s+/).map(t => normalize(trimPunct(t))).find(t => t.length > 2 && !STOP.has(t) && !/\d/.test(t))
+  return w ?? null
+}
+
+export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
+  const { repo, today } = useApp()
+  const cats = useRows<Category>('categories') ?? []
+  const [text, setText] = useState('')
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const [done, setDone] = useState('')
+  const [thinking, setThinking] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+
+  async function interpret(raw: string) {
+    const phrase = raw.trim()
+    if (!phrase) return
+    setDone('')
+    let parsed = parseEntry(phrase, cats, today())
+    if (parsed.confidence < CONFIDENCE_THRESHOLD && remoteParse && navigator.onLine) {
+      setThinking(true)
+      try {
+        parsed = (await remoteParse(phrase, cats, today())) ?? parsed
+      } finally {
+        setThinking(false)
+      }
+    }
+    setDraft({
+      ...parsed,
+      raw: phrase,
+      parsedCategoryId: parsed.categoryId,
+      amountText: parsed.amountCents ? (parsed.amountCents / 100).toFixed(2) : '',
+    })
+  }
+
+  const speech = useSpeech(t => {
+    setText(t)
+    void interpret(t)
+  })
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    void interpret(text)
+  }
+
+  function setKind(kind: Kind) {
+    if (!draft) return
+    const cat = cats.find(c => c.id === draft.categoryId)
+    setDraft({ ...draft, kind, categoryId: cat?.kind === kind ? draft.categoryId : null })
+  }
+
+  async function save() {
+    if (!draft || !draft.amountCents || !draft.categoryId) return
+    const cat = cats.find(c => c.id === draft.categoryId)!
+    await repo.saveQuickEntry(
+      { kind: draft.kind, amountCents: draft.amountCents, categoryId: draft.categoryId, description: draft.description || cat.name, date: draft.date },
+      draft.raw,
+    )
+    if (draft.categoryId !== draft.parsedCategoryId) {
+      const w = mainWord(draft.description)
+      if (w) await repo.learnKeyword(draft.categoryId, w)
+    }
+    const amount = formatPEN(draft.amountCents)
+    if (draft.kind === 'expense') {
+      const total = categoryTotal(await repo.all<Movement>('movements'), cat.id, periodOf(today(), 'month'))
+      setDone(`✅ Guardado. Llevas ${formatPEN(total)} en ${cat.name} este mes.`)
+    } else {
+      setDone(`✅ Guardado: ingreso de ${amount} en ${cat.name}.`)
+    }
+    setDraft(null)
+    setText('')
+    input.current?.focus()
+  }
+
+  const kindCats = draft ? cats.filter(c => c.kind === draft.kind) : []
+
+  return (
+    <section>
+      <h1>Registrar</h1>
+      <form onSubmit={submit} className="quick__box">
+        <label htmlFor="quick" className="sr-only">¿Qué gastaste o recibiste?</label>
+        <input
+          id="quick"
+          ref={input}
+          className="quick__input"
+          value={text}
+          onChange={e => setText(e.target.value)}
+          placeholder="Ej: 50 soles comida"
+          autoComplete="off"
+          enterKeyHint="go"
+          autoFocus
+        />
+        {speech.supported && (
+          <button type="button" className="quick__mic" onClick={speech.start} aria-pressed={speech.listening} aria-label="Dictar">
+            🎤
+          </button>
+        )}
+      </form>
+      <p className="quick__hint">Escribe o dicta como lo dirías: “ayer 12,50 menú”, “pensión 850”, “me pagaron el sueldo 3,500”.</p>
+
+      {thinking && <p className="muted">Entendiendo la frase…</p>}
+      {done && <p className="done" role="status">{done}</p>}
+
+      {draft && (
+        <div className="card" aria-label="Confirmar registro">
+          <div className="tabs" role="tablist">
+            <button type="button" role="tab" aria-selected={draft.kind === 'expense'} onClick={() => setKind('expense')}>Gasto</button>
+            <button type="button" role="tab" aria-selected={draft.kind === 'income'} onClick={() => setKind('income')}>Ingreso</button>
+          </div>
+          <p className="confirm__amount">{draft.amountCents ? formatPEN(draft.amountCents) : 'S/ —'}</p>
+          <div className="row">
+            <label className="field grow">
+              <span>Monto</span>
+              <input
+                className="input"
+                inputMode="decimal"
+                value={draft.amountText}
+                onChange={e => setDraft({ ...draft, amountText: e.target.value, amountCents: parseAmountToCents(e.target.value) })}
+              />
+            </label>
+            <label className="field grow">
+              <span>Fecha</span>
+              <input className="input" type="date" value={draft.date} max={today()} onChange={e => setDraft({ ...draft, date: e.target.value || draft.date })} />
+            </label>
+          </div>
+          <p className="field"><span>Categoría</span></p>
+          <div className="chips" style={{ marginBottom: '1rem' }}>
+            {kindCats.map(c => (
+              <button key={c.id} type="button" className="chip" aria-pressed={c.id === draft.categoryId} onClick={() => setDraft({ ...draft, categoryId: c.id })}>
+                {c.icon} {c.name}
+              </button>
+            ))}
+          </div>
+          <label className="field">
+            <span>Descripción</span>
+            <input className="input" value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} />
+          </label>
+          <div className="actions">
+            <button type="button" className="btn btn--primary grow" disabled={!draft.amountCents || !draft.categoryId} onClick={() => void save()}>
+              Guardar
+            </button>
+            <button type="button" className="btn" onClick={() => setDraft(null)}>Cancelar</button>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
