@@ -1,22 +1,27 @@
+import { lazy, Suspense, type ReactNode } from 'react'
 import { Route } from 'react-router'
-import { Bills } from './screens/Bills'
 import { Dashboard } from './screens/Dashboard'
-import { Debts } from './screens/Debts'
-import { Movements } from './screens/Movements'
 import { QuickEntry, type RemoteParse } from './screens/QuickEntry'
-import { Report } from './screens/Report'
-import { Settings } from './screens/Settings'
-import { Stats } from './screens/Stats'
+
+// Inicio y Registrar van en el paquete principal; el resto se carga al abrirlo.
+const Movements = lazy(() => import('./screens/Movements').then(m => ({ default: m.Movements })))
+const Stats = lazy(() => import('./screens/Stats').then(m => ({ default: m.Stats })))
+const Debts = lazy(() => import('./screens/Debts').then(m => ({ default: m.Debts })))
+const Bills = lazy(() => import('./screens/Bills').then(m => ({ default: m.Bills })))
+const Report = lazy(() => import('./screens/Report').then(m => ({ default: m.Report })))
+const Settings = lazy(() => import('./screens/Settings').then(m => ({ default: m.Settings })))
+
+const page = (el: ReactNode) => <Suspense fallback={<p className="loading">Cargando…</p>}>{el}</Suspense>
 
 export const appRoutes = (remoteParse?: RemoteParse) => (
   <>
     <Route index element={<Dashboard />} />
     <Route path="rapido" element={<QuickEntry remoteParse={remoteParse} />} />
-    <Route path="movimientos" element={<Movements />} />
-    <Route path="estadisticas" element={<Stats />} />
-    <Route path="deudas" element={<Debts />} />
-    <Route path="pagos" element={<Bills />} />
-    <Route path="reporte" element={<Report />} />
-    <Route path="ajustes" element={<Settings />} />
+    <Route path="movimientos" element={page(<Movements />)} />
+    <Route path="estadisticas" element={page(<Stats />)} />
+    <Route path="deudas" element={page(<Debts />)} />
+    <Route path="pagos" element={page(<Bills />)} />
+    <Route path="reporte" element={page(<Report />)} />
+    <Route path="ajustes" element={page(<Settings />)} />
   </>
 )

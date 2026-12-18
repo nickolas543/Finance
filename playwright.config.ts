@@ -7,11 +7,11 @@ export default defineConfig({
   timeout: 60_000,
   use: { locale: 'es-PE', timezoneId: 'America/Lima' },
   projects: [
-    { name: 'dev', testMatch: /report\.spec\.ts/, use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:5180' } },
+    { name: 'dev', testMatch: /report\.spec\.ts/, use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:5182' } },
     { name: 'prod', testMatch: /(offline|quick-entry)\.spec\.ts/, use: { ...devices['Pixel 7'], baseURL: 'http://localhost:4180' } },
   ],
   webServer: [
-    { command: 'npm run dev -- --port 5180 --strictPort', url: 'http://localhost:5180', reuseExistingServer: true },
-    { command: 'npm run build && npx vite preview --port 4180 --strictPort', url: 'http://localhost:4180', reuseExistingServer: true, timeout: 120_000 },
+    { command: 'npm run dev -- --port 5182 --strictPort --mode e2e', url: 'http://localhost:5182', reuseExistingServer: false },
+    { command: 'npm run build -- --mode e2e && npx vite preview --port 4180 --strictPort', url: 'http://localhost:4180', reuseExistingServer: false, timeout: 120_000 },
   ],
 })

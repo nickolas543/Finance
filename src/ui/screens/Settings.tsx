@@ -7,8 +7,9 @@ import { hashPin, verifyPin, type StoredPin } from '../../security/pin'
 import { useApp, useRows } from '../AppContext'
 import { DEFAULT_REMIND_DAYS } from './Bills'
 import { useCloud } from '../CloudGate'
+import { inTauri } from '../../notify/native'
 
-const COLORS = ['#4f46e5', '#0891b2', '#7c3aed', '#0d9488', '#ea580c', '#2563eb', '#dc2626', '#65a30d', '#db2777', '#ca8a04']
+const COLORS = ['#1f4fb5', '#12857a', '#7451d9', '#2f9bd6', '#e0703a', '#c98a12', '#d04a5e', '#3d9a5b', '#b4528f', '#5b6b85']
 const REMIND_OPTIONS: [number, string][] = [[7, '7 días antes'], [3, '3 días antes'], [1, '1 día antes'], [0, 'El mismo día']]
 
 function CategoryItem({ c }: { c: Category }) {
@@ -164,7 +165,7 @@ function Account() {
 }
 
 const REMINDER_MSG: Record<ReminderResult, string> = {
-  ok: '🔔 Listo. Este equipo recibirá un aviso a las 8 a. m. cuando se acerque un pago.',
+  ok: 'Listo. Este equipo recibirá un aviso a las 8 a. m. cuando se acerque un pago.',
   denied: 'El permiso de notificaciones está bloqueado. Actívalo en los ajustes del navegador para este sitio.',
   unsupported: 'Este navegador no permite avisos. En iPhone, primero agrega la app a la pantalla de inicio.',
 }
@@ -181,6 +182,13 @@ function PushReminders({ enable }: { enable: () => Promise<ReminderResult> }) {
     }
     setBusy(false)
   }
+  if (inTauri())
+    return (
+      <div className="reminders">
+        <h3>Avisos de pagos</h3>
+        <p className="muted">Esta app te avisa con una notificación del sistema cuando se acerca un pago. La primera vez el equipo te pedirá permiso.</p>
+      </div>
+    )
   return (
     <div className="reminders">
       <h3>Avisos de pagos</h3>
