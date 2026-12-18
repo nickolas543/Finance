@@ -1,5 +1,6 @@
 import { Route } from 'react-router'
 import { QuickEntry } from './screens/QuickEntry'
+import { Dashboard } from './screens/Dashboard'
 
 function Pending({ name }: { name: string }) {
   return <h1>{name}</h1>
@@ -7,7 +8,7 @@ function Pending({ name }: { name: string }) {
 
 export const AppRoutes = (
   <>
-    <Route index element={<Pending name="Inicio" />} />
+    <Route index element={<Dashboard />} />
     <Route path="rapido" element={<QuickEntry />} />
     <Route path="movimientos" element={<Pending name="Movimientos" />} />
     <Route path="estadisticas" element={<Pending name="Estadísticas" />} />
