@@ -1,0 +1,138 @@
+import { v4 as uuid } from 'uuid'
+import { addDays, type ISODate } from '../domain/dates'
+import { markBillPaid } from '../domain/bills'
+import { paymentToMovement } from '../domain/debts'
+import { normalize } from '../domain/parser/normalize'
+import { seedAccount, seedCategories } from '../domain/seed'
+import type { Account, Base, Bill, Category, Debt, DebtPayment, Draft, Kind, Movement } from '../domain/types'
+import { TABLES, type FinanzasDB, type TableName } from './db'
+
+export type QuickSave = { kind: Kind; amountCents: number; categoryId: string; description: string; date: ISODate }
+
+export function createRepo(db: FinanzasDB, clock: () => string = () => new Date().toISOString()) {
+  // Dexie tipa cada tabla distinto; aquí las tratamos de forma genérica.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const table = (t: TableName) => db.table<any, string>(t)
+
+  async function householdId(): Promise<string> {
+    const h = await db.meta.get('householdId')
+    if (!h) throw new Error('Hogar no inicializado')
+    return h.value as string
+  }
+
+  async function put<T extends Base>(t: TableName, row: Draft<T> & Partial<Base>): Promise<T> {
+    const now = clock()
+    const existing = row.id ? await table(t).get(row.id) : undefined
+    const full = {
+      ...existing,
+      ...row,
+      id: row.id ?? uuid(),
+      householdId: existing?.householdId ?? row.householdId ?? (await householdId()),
+      createdAt: existing?.createdAt ?? row.createdAt ?? now,
+      updatedAt: now,
+      deletedAt: row.deletedAt ?? existing?.deletedAt ?? null,
+      dirty: 1 as const,
+    }
+    await table(t).put(full)
+    const { dirty: _d, ...entity } = full
+    return entity as unknown as T
+  }
+
+  async function all<T>(t: TableName, opts: { includeDeleted?: boolean } = {}): Promise<T[]> {
+    const rows = await table(t).toArray()
+    return rows.filter(r => opts.includeDeleted || r.deletedAt === null).map(({ dirty: _d, ...r }) => r as T)
+  }
+
+  async function setDeleted(t: TableName, id: string, deletedAt: string | null) {
+    await table(t).update(id, { deletedAt, updatedAt: clock(), dirty: 1 })
+  }
+
+  async function firstAccount(): Promise<Account> {
+    const accs = await all<Account>('accounts')
+    if (!accs[0]) throw new Error('No hay cuenta')
+    return accs[0]
+  }
+
+  return {
+    put,
+    all,
+
+    async ensureSeed(hid: string): Promise<void> {
+      await db.transaction('rw', [db.meta, db.categories, db.accounts], async () => {
+        if (!(await db.meta.get('householdId'))) await db.meta.put({ key: 'householdId', value: hid })
+        const now = clock()
+        if ((await db.categories.count()) === 0)
+          await db.categories.bulkAdd(seedCategories(hid, now).map(c => ({ ...c, dirty: 1 as const })))
+        if ((await db.accounts.count()) === 0) await db.accounts.add({ ...seedAccount(hid, now), dirty: 1 })
+      })
+    },
+
+    softDelete: (t: TableName, id: string) => setDeleted(t, id, clock()),
+    restore: (t: TableName, id: string) => setDeleted(t, id, null),
+
+    /** Borra definitivamente lo que lleva más de 30 días en la papelera. */
+    async purgeTrash(today: ISODate): Promise<number> {
+      const limit = addDays(today, -30)
+      let n = 0
+      for (const t of TABLES) {
+        const old = await table(t).filter(r => r.deletedAt !== null && r.deletedAt.slice(0, 10) < limit).primaryKeys()
+        await table(t).bulkDelete(old)
+        n += old.length
+      }
+      return n
+    },
+
+    async saveQuickEntry(p: QuickSave, raw: string): Promise<Movement> {
+      return put<Movement>('movements', {
+        kind: p.kind,
+        amountCents: p.amountCents,
+        date: p.date,
+        categoryId: p.categoryId,
+        accountId: (await firstAccount()).id,
+        description: p.description,
+        rawText: raw,
+        source: 'quick',
+        debtPaymentId: null,
+        billId: null,
+      })
+    },
+
+    async payBill(billId: string, paidOn: ISODate): Promise<void> {
+      await db.transaction('rw', [db.bills, db.movements, db.accounts, db.meta], async () => {
+        const bill = await db.bills.get(billId)
+        if (!bill || bill.status === 'paid') return
+        const { paid, movement, next } = markBillPaid(bill, paidOn, (await firstAccount()).id)
+        await put<Bill>('bills', paid)
+        await put<Movement>('movements', movement)
+        if (next) await put<Bill>('bills', next)
+      })
+    },
+
+    async addDebtPayment(debtId: string, cents: number, date: ISODate): Promise<void> {
+      await db.transaction('rw', [db.debts, db.debtPayments, db.movements, db.categories, db.accounts, db.meta], async () => {
+        const debt = (await db.debts.get(debtId)) as Debt | undefined
+        if (!debt) throw new Error('Deuda no encontrada')
+        const cats = await all<Category>('categories')
+        const debtsCat = cats.find(c => c.system === 'debts')!
+        const incomeCat = cats.find(c => c.kind === 'income' && c.name === 'Otros ingresos') ?? cats.find(c => c.kind === 'income')!
+        const pay = await put<DebtPayment>('debtPayments', { debtId, amountCents: cents, date, accountId: (await firstAccount()).id })
+        await put<Movement>('movements', paymentToMovement(debt, pay, debtsCat.id, incomeCat.id))
+      })
+    },
+
+    /** Recuerda que esta palabra pertenece a la categoría (y a ninguna otra). */
+    async learnKeyword(categoryId: string, word: string): Promise<void> {
+      const w = normalize(word).trim()
+      if (!w) return
+      await db.transaction('rw', [db.categories, db.meta], async () => {
+        for (const c of await all<Category>('categories')) {
+          const has = c.keywords.includes(w)
+          if (c.id === categoryId && !has) await put<Category>('categories', { ...c, keywords: [...c.keywords, w] })
+          if (c.id !== categoryId && has) await put<Category>('categories', { ...c, keywords: c.keywords.filter(k => k !== w) })
+        }
+      })
+    },
+  }
+}
+
+export type Repo = ReturnType<typeof createRepo>
