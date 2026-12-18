@@ -1,0 +1,76 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { RemoteStore } from './sync'
+
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
+const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+
+/** Si no hay variables de Supabase, la app funciona solo en este equipo. */
+export const cloudConfigured = Boolean(url && anonKey)
+
+let client: SupabaseClient | null = null
+export function getSupabase(): SupabaseClient | null {
+  if (!cloudConfigured) return null
+  client ??= createClient(url!, anonKey!, { auth: { persistSession: true, autoRefreshToken: true } })
+  return client
+}
+
+const PAGE = 1000
+
+export function supabaseStore(sb: SupabaseClient): RemoteStore {
+  return {
+    async upsert(table, rows) {
+      for (let i = 0; i < rows.length; i += PAGE) {
+        const { error } = await sb.from(table).upsert(rows.slice(i, i + PAGE), { onConflict: 'id' })
+        if (error) throw new Error(error.message)
+      }
+    },
+    async pullSince(table, householdId, since) {
+      const out: Record<string, unknown>[] = []
+      let cursor = since
+      for (;;) {
+        let q = sb.from(table).select('*').eq('household_id', householdId).order('synced_at').limit(PAGE)
+        if (cursor) q = q.gt('synced_at', cursor)
+        const { data, error } = await q
+        if (error) throw new Error(error.message)
+        out.push(...data)
+        if (data.length < PAGE) return out
+        cursor = data[data.length - 1].synced_at as string
+      }
+    },
+  }
+}
+
+/** Lo mínimo que la app necesita de la nube (fácil de simular en pruebas). */
+export interface CloudClient {
+  sessionEmail(): Promise<string | null>
+  sendCode(email: string): Promise<void>
+  verifyCode(email: string, code: string): Promise<void>
+  joinHousehold(localId: string): Promise<string>
+  signOut(): Promise<void>
+}
+
+export function supabaseCloud(sb: SupabaseClient): CloudClient {
+  const check = (error: { message: string } | null) => {
+    if (error) throw new Error(error.message)
+  }
+  return {
+    async sessionEmail() {
+      const { data } = await sb.auth.getSession()
+      return data.session?.user.email ?? null
+    },
+    async sendCode(email) {
+      check((await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } })).error)
+    },
+    async verifyCode(email, code) {
+      check((await sb.auth.verifyOtp({ email, token: code, type: 'email' })).error)
+    },
+    async joinHousehold(localId) {
+      const { data, error } = await sb.rpc('join_or_create_household', { local_id: localId })
+      check(error)
+      return data as string
+    },
+    async signOut() {
+      check((await sb.auth.signOut()).error)
+    },
+  }
+}

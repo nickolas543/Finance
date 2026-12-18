@@ -4,15 +4,20 @@ import { BrowserRouter, Route, Routes } from 'react-router'
 import { v4 as uuid } from 'uuid'
 import { FinanzasDB } from '../data/db'
 import { createRepo } from '../data/repo'
+import { getSupabase, supabaseCloud, supabaseStore } from '../data/supabase'
 import { todayLima } from '../domain/dates'
 import type { StoredPin } from '../security/pin'
 import { AppProvider, useApp, type AppCtx } from './AppContext'
+import { CloudGate } from './CloudGate'
 import { Layout, More } from './Layout'
 import { PinGate } from './PinGate'
 import { AppRoutes } from './routes'
 
 const db = new FinanzasDB()
 const ctx: AppCtx = { db, repo: createRepo(db), today: () => todayLima() }
+const sb = getSupabase()
+const cloud = sb ? supabaseCloud(sb) : null
+const store = sb ? supabaseStore(sb) : null
 
 function Boot() {
   const { db, repo } = useApp()
@@ -31,14 +36,16 @@ function Boot() {
   if (!ready || pin === undefined) return <p className="loading">Cargando…</p>
 
   return (
-    <PinGate stored={(pin?.value as StoredPin) ?? null} onCreate={s => void db.meta.put({ key: 'pin', value: s })}>
-      <Routes>
-        <Route element={<Layout />}>
-          {AppRoutes}
-          <Route path="mas" element={<More />} />
-        </Route>
-      </Routes>
-    </PinGate>
+    <CloudGate cloud={cloud} store={store}>
+      <PinGate stored={(pin?.value as StoredPin) ?? null} onCreate={s => void db.meta.put({ key: 'pin', value: s })}>
+        <Routes>
+          <Route element={<Layout />}>
+            {AppRoutes}
+            <Route path="mas" element={<More />} />
+          </Route>
+        </Routes>
+      </PinGate>
+    </CloudGate>
   )
 }
 

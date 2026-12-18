@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from 'react-router'
+import { SyncBadge } from './components/SyncBadge'
 
 const MAIN = [
   { to: '/', label: 'Inicio', icon: '🏠' },
@@ -36,6 +37,7 @@ export function Layout() {
         </NavLink>
       </nav>
       <main className="content">
+        <SyncBadge />
         <Outlet />
       </main>
     </div>

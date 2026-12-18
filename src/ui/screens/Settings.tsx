@@ -5,6 +5,7 @@ import type { Category, Kind } from '../../domain/types'
 import { hashPin, verifyPin, type StoredPin } from '../../security/pin'
 import { useApp, useRows } from '../AppContext'
 import { DEFAULT_REMIND_DAYS } from './Bills'
+import { useCloud } from '../CloudGate'
 
 const COLORS = ['#4f46e5', '#0891b2', '#7c3aed', '#0d9488', '#ea580c', '#2563eb', '#dc2626', '#65a30d', '#db2777', '#ca8a04']
 const REMIND_OPTIONS: [number, string][] = [[7, '7 días antes'], [3, '3 días antes'], [1, '1 día antes'], [0, 'El mismo día']]
@@ -133,6 +134,29 @@ export function Settings() {
       <Categories />
       <Reminders />
       <PinChange />
+      <Account />
     </section>
+  )
+}
+
+function Account() {
+  const cloud = useCloud()
+  if (!cloud) {
+    return (
+      <div className="card">
+        <h2>Respaldo</h2>
+        <p className="muted">Esta copia de la app guarda los datos solo en este equipo.</p>
+      </div>
+    )
+  }
+  return (
+    <div className="card">
+      <h2>Cuenta y respaldo</h2>
+      <p>Conectado como <b>{cloud.email}</b>. Los datos se respaldan solos cada minuto cuando hay internet.</p>
+      <div className="actions">
+        <button type="button" className="btn" onClick={cloud.syncNow}>Sincronizar ahora</button>
+        <button type="button" className="btn btn--danger" onClick={() => void cloud.signOut()}>Cerrar sesión</button>
+      </div>
+    </div>
   )
 }

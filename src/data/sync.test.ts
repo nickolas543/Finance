@@ -1,0 +1,131 @@
+import { FinanzasDB } from './db'
+import { createRepo } from './repo'
+import { adoptHousehold, createSync, dedupeCategories, fromRemote, mergeRemote, toRemote, type RemoteStore } from './sync'
+import type { Category, Movement } from '../domain/types'
+
+const ent = (id: string, updatedAt: string, extra: object = {}) => ({
+  id, householdId: 'h1', createdAt: '2026-01-01T00:00:00.000Z', updatedAt, deletedAt: null, ...extra,
+})
+const loc = (id: string, updatedAt: string, dirty: 0 | 1) => ({ ...ent(id, updatedAt), dirty })
+
+describe('mergeRemote', () => {
+  test('remoto más nuevo reemplaza local limpio', () =>
+    expect(mergeRemote([loc('a', '2026-01-01T10:00:00.000Z', 0)], [ent('a', '2026-01-01T11:00:00.000Z')]).upserts).toHaveLength(1))
+  test('local sucio más nuevo no se pisa', () =>
+    expect(mergeRemote([loc('a', '2026-01-01T12:00:00.000Z', 1)], [ent('a', '2026-01-01T11:00:00.000Z')])).toEqual({ upserts: [], skipped: 1 }))
+  test('local sucio más viejo pierde', () =>
+    expect(mergeRemote([loc('a', '2026-01-01T10:00:00.000Z', 1)], [ent('a', '2026-01-01T11:00:00.000Z')]).upserts).toHaveLength(1))
+  test('fila remota nueva se agrega', () => expect(mergeRemote([], [ent('b', '2026-01-01T09:00:00.000Z')]).upserts[0].id).toBe('b'))
+  test('borrado remoto se respeta', () => {
+    const r = mergeRemote([loc('a', '2026-01-01T10:00:00.000Z', 0)], [ent('a', '2026-01-01T11:00:00.000Z', { deletedAt: '2026-01-01T11:00:00.000Z' })])
+    expect(r.upserts[0].deletedAt).not.toBeNull()
+  })
+})
+
+test('toRemote / fromRemote convierten nombres y fechas', () => {
+  const m = { ...ent('a', '2026-01-01T10:00:00.000Z'), amountCents: 500, debtPaymentId: null, dirty: 1 }
+  expect(toRemote(m)).toEqual({ id: 'a', household_id: 'h1', created_at: m.createdAt, updated_at: m.updatedAt, deleted_at: null, amount_cents: 500, debt_payment_id: null })
+  expect(fromRemote({ id: 'a', updated_at: '2026-01-01T10:00:00+00:00', synced_at: 'x', remind_days: [3, 1] })).toEqual({
+    id: 'a', updatedAt: '2026-01-01T10:00:00.000Z', remindDays: [3, 1],
+  })
+})
+
+function fakeRemote() {
+  const tables = new Map<string, Map<string, Record<string, unknown>>>()
+  let clock = 0
+  const store: RemoteStore & { tables: typeof tables; fail: boolean } = {
+    tables,
+    fail: false,
+    async upsert(table, rows) {
+      if (store.fail) throw new Error('offline')
+      const t = tables.get(table) ?? new Map()
+      tables.set(table, t)
+      for (const r of rows) t.set(r.id as string, { ...r, synced_at: new Date(Date.UTC(2026, 0, 1, 0, 0, ++clock)).toISOString() })
+    },
+    async pullSince(table, householdId, since) {
+      if (store.fail) throw new Error('offline')
+      return [...(tables.get(table)?.values() ?? [])]
+        .filter(r => r.household_id === householdId && (!since || (r.synced_at as string) > since))
+        .sort((a, b) => (a.synced_at as string).localeCompare(b.synced_at as string))
+    },
+  }
+  return store
+}
+
+async function device(name: string, hid = 'h1') {
+  const db = new FinanzasDB(`${name}-${Math.random()}`)
+  const repo = createRepo(db, () => new Date().toISOString())
+  await repo.ensureSeed(hid)
+  return { db, repo }
+}
+
+test('syncOnce sube lo pendiente, limpia dirty y otro equipo lo baja', async () => {
+  const remote = fakeRemote()
+  const a = await device('a')
+  const sa = createSync(a.db, remote)
+  const r1 = await sa.syncOnce()
+  expect(r1.pushed).toBe(13) // 12 categorías + 1 cuenta
+  expect(await a.db.categories.where('dirty').equals(1).count()).toBe(0)
+
+  const cats = await a.repo.all<Category>('categories')
+  await a.repo.saveQuickEntry({ kind: 'expense', amountCents: 5000, categoryId: cats[0].id, description: 'x', date: '2026-12-17' }, 'x 50')
+  await sa.syncOnce()
+
+  const b = { db: new FinanzasDB(`b-${Math.random()}`) }
+  await b.db.meta.put({ key: 'householdId', value: 'h1' })
+  const r2 = await createSync(b.db, remote).syncOnce()
+  expect(r2.pulled).toBe(14)
+  expect(await b.db.movements.toArray()).toMatchObject([{ amountCents: 5000, dirty: 0 }])
+})
+
+test('sin red no pierde cambios', async () => {
+  const remote = fakeRemote()
+  remote.fail = true
+  const a = await device('a')
+  await expect(createSync(a.db, remote).syncOnce()).rejects.toThrow('offline')
+  expect(await a.db.categories.where('dirty').equals(1).count()).toBe(12)
+})
+
+test('un cambio hecho mientras se sube sigue pendiente', async () => {
+  const remote = fakeRemote()
+  const a = await device('a')
+  const original = remote.upsert
+  remote.upsert = async (t, rows) => {
+    await original(t, rows)
+    if (t === 'categories') await a.db.categories.update(rows[0].id as string, { name: 'Cambiado', updatedAt: '2099-01-01T00:00:00.000Z', dirty: 1 })
+  }
+  await createSync(a.db, remote).syncOnce()
+  expect(await a.db.categories.where('dirty').equals(1).count()).toBe(1)
+})
+
+describe('adoptHousehold', () => {
+  test('equipo sin datos propios se vacía para bajar el hogar existente', async () => {
+    const a = await device('a', 'local')
+    expect(await adoptHousehold(a.db, 'remote')).toBe('replaced')
+    expect(await a.db.categories.count()).toBe(0)
+    expect((await a.db.meta.get('householdId'))!.value).toBe('remote')
+  })
+  test('equipo con datos los pasa al hogar remoto', async () => {
+    const a = await device('a', 'local')
+    const cats = await a.repo.all<Category>('categories')
+    await a.repo.saveQuickEntry({ kind: 'expense', amountCents: 5000, categoryId: cats[0].id, description: 'x', date: '2026-12-17' }, 'x')
+    expect(await adoptHousehold(a.db, 'remote')).toBe('merged')
+    expect((await a.repo.all<Movement>('movements'))[0].householdId).toBe('remote')
+  })
+  test('mismo hogar no cambia nada', async () => {
+    const a = await device('a', 'h1')
+    expect(await adoptHousehold(a.db, 'h1')).toBe('same')
+  })
+})
+
+test('dedupeCategories une categorías repetidas por nombre', async () => {
+  const a = await device('a')
+  const comida = (await a.repo.all<Category>('categories')).find(c => c.name === 'Comida')!
+  const dup = await a.repo.put<Category>('categories', { ...comida, id: undefined as unknown as string, createdAt: '2099-01-01T00:00:00.000Z', keywords: ['chifa'] })
+  await a.repo.saveQuickEntry({ kind: 'expense', amountCents: 100, categoryId: dup.id, description: 'x', date: '2026-12-17' }, 'x')
+  await dedupeCategories(a.repo)
+  const live = (await a.repo.all<Category>('categories')).filter(c => c.name === 'Comida')
+  expect(live).toHaveLength(1)
+  expect(live[0].id).toBe(comida.id)
+  expect((await a.repo.all<Movement>('movements'))[0].categoryId).toBe(comida.id)
+})
