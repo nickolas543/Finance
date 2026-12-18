@@ -1,9 +1,9 @@
 // Supabase Edge Function (Deno): interpreta una frase de gasto con Claude Haiku.
 // Requiere el secreto ANTHROPIC_API_KEY (supabase secrets set ANTHROPIC_API_KEY=...).
 // Supabase verifica el JWT del usuario antes de llegar aquí (verify_jwt por defecto).
-import Anthropic from 'npm:@anthropic-ai/sdk'
-import { zodOutputFormat } from 'npm:@anthropic-ai/sdk/helpers/zod'
-import { z } from 'npm:zod'
+import Anthropic from '@anthropic-ai/sdk'
+import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
+import { z } from 'zod'
 import { buildPrompt, SYSTEM_PROMPT, validateAiResult } from './logic.ts'
 
 const client = new Anthropic() // lee ANTHROPIC_API_KEY del entorno

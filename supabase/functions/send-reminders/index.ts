@@ -2,8 +2,9 @@
 // La llama pg_cron cada día a las 08:00 de Lima (ver migrations/0002_cron.sql).
 // Secretos: CRON_SECRET, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto:...).
 // SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY los pone Supabase.
-import { createClient } from 'npm:@supabase/supabase-js@2'
-import webpush from 'npm:web-push@3'
+import { createClient } from '@supabase/supabase-js'
+// @ts-types="@types/web-push"
+import webpush from 'web-push'
 import { buildNotifications, limaToday, type BillRow } from './logic.ts'
 
 const env = (k: string) => Deno.env.get(k) ?? ''
