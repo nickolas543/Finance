@@ -3,7 +3,7 @@
 import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
 
-const sql = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8')
+const sql = (f: string) => readFileSync(new URL(`../migrations/${f}`, import.meta.url), 'utf8')
 const U1 = '11111111-1111-4111-8111-111111111111'
 const U2 = '22222222-2222-4222-8222-222222222222'
 const H1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
