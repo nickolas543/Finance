@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import type { ReminderResult } from '../../push/subscribe'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { sortCategories } from '../../domain/categories'
 import type { Category, Kind } from '../../domain/types'
@@ -157,6 +158,35 @@ function Account() {
         <button type="button" className="btn" onClick={cloud.syncNow}>Sincronizar ahora</button>
         <button type="button" className="btn btn--danger" onClick={() => void cloud.signOut()}>Cerrar sesión</button>
       </div>
+      <PushReminders enable={cloud.enableReminders} />
+    </div>
+  )
+}
+
+const REMINDER_MSG: Record<ReminderResult, string> = {
+  ok: '🔔 Listo. Este equipo recibirá un aviso a las 8 a. m. cuando se acerque un pago.',
+  denied: 'El permiso de notificaciones está bloqueado. Actívalo en los ajustes del navegador para este sitio.',
+  unsupported: 'Este navegador no permite avisos. En iPhone, primero agrega la app a la pantalla de inicio.',
+}
+
+function PushReminders({ enable }: { enable: () => Promise<ReminderResult> }) {
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  const run = async () => {
+    setBusy(true)
+    try {
+      setMsg(REMINDER_MSG[await enable()])
+    } catch {
+      setMsg('No se pudo activar. Revisa tu conexión e inténtalo otra vez.')
+    }
+    setBusy(false)
+  }
+  return (
+    <div className="reminders">
+      <h3>Avisos de pagos</h3>
+      <p className="muted">Recibe en este equipo un aviso cuando se acerque la fecha de un pago, aunque la app esté cerrada.</p>
+      <button type="button" className="btn" disabled={busy} onClick={() => void run()}>Activar avisos en este equipo</button>
+      {msg && <p role="status">{msg}</p>}
     </div>
   )
 }

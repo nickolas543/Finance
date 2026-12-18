@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { PushRow } from '../push/subscribe'
 import type { RemoteStore } from './sync'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -47,6 +48,7 @@ export interface CloudClient {
   verifyCode(email: string, code: string): Promise<void>
   joinHousehold(localId: string): Promise<string>
   signOut(): Promise<void>
+  savePushSubscription(row: PushRow): Promise<void>
 }
 
 export function supabaseCloud(sb: SupabaseClient): CloudClient {
@@ -71,6 +73,11 @@ export function supabaseCloud(sb: SupabaseClient): CloudClient {
     },
     async signOut() {
       check((await sb.auth.signOut()).error)
+    },
+    async savePushSubscription(row) {
+      const { data } = await sb.auth.getUser()
+      if (!data.user) throw new Error('Sin sesión')
+      check((await sb.from('push_subscriptions').upsert({ ...row, user_id: data.user.id })).error)
     },
   }
 }

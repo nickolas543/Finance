@@ -1,10 +1,17 @@
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { CloudClient } from '../data/supabase'
 import { adoptHousehold, createSync, dedupeCategories, type RemoteStore, type Sync } from '../data/sync'
+import { enableReminders, type ReminderResult } from '../push/subscribe'
 import { useApp } from './AppContext'
 
 export type SyncState = 'ok' | 'syncing' | 'offline' | 'error'
-type CloudCtx = { state: SyncState; email: string; syncNow: () => void; signOut: () => Promise<void> } | null
+type CloudCtx = {
+  state: SyncState
+  email: string
+  syncNow: () => void
+  signOut: () => Promise<void>
+  enableReminders: () => Promise<ReminderResult>
+} | null
 
 const Ctx = createContext<CloudCtx>(null)
 /** Estado de la nube; null si la app funciona solo en este equipo. */
@@ -142,6 +149,12 @@ export function CloudGate({ cloud, store, children }: Props) {
       await cloud.signOut()
       setEmail(null)
     },
+    enableReminders: async () =>
+      enableReminders({
+        save: row => cloud.savePushSubscription(row),
+        householdId: (await db.meta.get('householdId'))?.value as string,
+        vapidKey: import.meta.env.VITE_VAPID_PUBLIC_KEY ?? '',
+      }),
   }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

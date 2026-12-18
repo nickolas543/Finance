@@ -17,6 +17,7 @@ function fakeCloud(email: string | null = null): CloudClient & { sent: string[] 
     },
     joinHousehold: async (localId: string) => localId,
     signOut: async () => { session = null },
+    savePushSubscription: async () => {},
   }
   return c
 }
