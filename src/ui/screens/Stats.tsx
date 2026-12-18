@@ -55,7 +55,7 @@ export function Stats() {
         </div>
         <div className="card">
           <h2>Últimos 6 meses</h2>
-          <BarChart6 data={f.monthly} />
+          <BarChart6 data={f.monthly} responsive />
           <h2 style={{ marginTop: '1rem' }}>Resumen</h2>
           <ul>{f.sentences.map(s => <li key={s}>{s}</li>)}</ul>
         </div>
