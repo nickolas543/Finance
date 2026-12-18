@@ -1,0 +1,18 @@
+import { Route } from 'react-router'
+
+function Pending({ name }: { name: string }) {
+  return <h1>{name}</h1>
+}
+
+export const AppRoutes = (
+  <>
+    <Route index element={<Pending name="Inicio" />} />
+    <Route path="rapido" element={<Pending name="Registrar" />} />
+    <Route path="movimientos" element={<Pending name="Movimientos" />} />
+    <Route path="estadisticas" element={<Pending name="Estadísticas" />} />
+    <Route path="deudas" element={<Pending name="Deudas" />} />
+    <Route path="pagos" element={<Pending name="Pagos" />} />
+    <Route path="reporte" element={<Pending name="Reporte" />} />
+    <Route path="ajustes" element={<Pending name="Ajustes" />} />
+  </>
+)
