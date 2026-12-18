@@ -4,20 +4,23 @@ import { BrowserRouter, Route, Routes } from 'react-router'
 import { v4 as uuid } from 'uuid'
 import { FinanzasDB } from '../data/db'
 import { createRepo } from '../data/repo'
-import { getSupabase, supabaseCloud, supabaseStore } from '../data/supabase'
+import { createRemoteParse } from '../data/remoteParse'
+import { getSupabase, supabaseCloud, supabaseInvokeParse, supabaseStore } from '../data/supabase'
 import { todayLima } from '../domain/dates'
 import type { StoredPin } from '../security/pin'
 import { AppProvider, useApp, type AppCtx } from './AppContext'
 import { CloudGate } from './CloudGate'
 import { Layout, More } from './Layout'
 import { PinGate } from './PinGate'
-import { AppRoutes } from './routes'
+import { appRoutes } from './routes'
 
 const db = new FinanzasDB()
 const ctx: AppCtx = { db, repo: createRepo(db), today: () => todayLima() }
 const sb = getSupabase()
 const cloud = sb ? supabaseCloud(sb) : null
 const store = sb ? supabaseStore(sb) : null
+// Respaldo con IA solo si hay nube configurada (la función exige sesión iniciada).
+const remoteParse = sb ? createRemoteParse(supabaseInvokeParse(sb)) : undefined
 
 function Boot() {
   const { db, repo } = useApp()
@@ -40,7 +43,7 @@ function Boot() {
       <PinGate stored={(pin?.value as StoredPin) ?? null} onCreate={s => void db.meta.put({ key: 'pin', value: s })}>
         <Routes>
           <Route element={<Layout />}>
-            {AppRoutes}
+            {appRoutes(remoteParse)}
             <Route path="mas" element={<More />} />
           </Route>
         </Routes>

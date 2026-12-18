@@ -74,3 +74,12 @@ export function supabaseCloud(sb: SupabaseClient): CloudClient {
     },
   }
 }
+
+/** Llama a la función parse-entry con la sesión del usuario. */
+export function supabaseInvokeParse(sb: SupabaseClient) {
+  return async (body: { text: string; today: string; categories: string[] }) => {
+    const { data, error } = await sb.functions.invoke('parse-entry', { body })
+    if (error) throw error
+    return data
+  }
+}
