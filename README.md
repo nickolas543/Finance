@@ -14,7 +14,7 @@ Lo que la separa de una hoja de Excel: se registra escribiendo o dictando una fr
 - **Pagos fijos**: pensiones, universidad, celulares y servicios, con calendario, repetición mensual y avisos.
 - **Reporte A4**: todas las estadísticas en una sola hoja, para imprimir o guardar en PDF.
 - **PIN de 4 dígitos** y datos guardados en el equipo (IndexedDB).
-- **Nube opcional** (Supabase): respaldo y la misma información en varios equipos de la familia, con login por código al correo.
+- **Nube opcional** (Supabase): respaldo y la misma información en varios equipos de la familia, entrando con correo y contraseña.
 
 ## Desarrollo
 
@@ -33,8 +33,8 @@ Sin archivo `.env.local` la app funciona solo en el equipo: todo menos la nube, 
 Necesitas una cuenta de [Supabase](https://supabase.com) y la [CLI de Supabase](https://supabase.com/docs/guides/cli).
 
 1. Crea un proyecto en Supabase y enlázalo: `supabase link --project-ref <ref>`.
-2. Sube el esquema: `supabase db push` (corre `supabase/migrations/0001_init.sql`).
-3. **Correo con código**: en *Authentication → Email Templates → Magic Link*, el texto debe incluir `{{ .Token }}` (el código de 6 dígitos). Por ejemplo: `Tu código para Finanzas Claras es {{ .Token }}`.
+2. Sube el esquema: `supabase db push --remote` (corre las migraciones de `supabase/migrations/`).
+3. Sube la configuración: `supabase config push`. Desactiva la confirmación por correo, porque la app entra con correo y contraseña y no envía correos (el plan gratis solo manda 2 por hora y no permite cambiar las plantillas). Si alguien olvida su contraseña, se restablece en el panel: *Authentication → Users*.
 4. Copia `.env.example` como `.env.local` y completa `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (*Project Settings → API*).
 
 ### Respaldo con IA (Claude Haiku)

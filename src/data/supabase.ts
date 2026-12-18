@@ -44,11 +44,16 @@ export function supabaseStore(sb: SupabaseClient): RemoteStore {
 /** Lo mínimo que la app necesita de la nube (fácil de simular en pruebas). */
 export interface CloudClient {
   sessionEmail(): Promise<string | null>
-  sendCode(email: string): Promise<void>
-  verifyCode(email: string, code: string): Promise<void>
+  /** Errores: Error(message = código de Supabase Auth, p. ej. invalid_credentials). */
+  signIn(email: string, password: string): Promise<void>
+  signUp(email: string, password: string): Promise<void>
   joinHousehold(localId: string): Promise<string>
   signOut(): Promise<void>
   savePushSubscription(row: PushRow): Promise<void>
+}
+
+function authCheck(error: { code?: string; message: string } | null) {
+  if (error) throw new Error(error.code ?? error.message)
 }
 
 export function supabaseCloud(sb: SupabaseClient): CloudClient {
@@ -60,11 +65,14 @@ export function supabaseCloud(sb: SupabaseClient): CloudClient {
       const { data } = await sb.auth.getSession()
       return data.session?.user.email ?? null
     },
-    async sendCode(email) {
-      check((await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } })).error)
+    async signIn(email, password) {
+      authCheck((await sb.auth.signInWithPassword({ email, password })).error)
     },
-    async verifyCode(email, code) {
-      check((await sb.auth.verifyOtp({ email, token: code, type: 'email' })).error)
+    async signUp(email, password) {
+      const { data, error } = await sb.auth.signUp({ email, password })
+      authCheck(error)
+      // Sin sesión significa que el proyecto aún pide confirmar el correo.
+      if (!data.session) throw new Error('email_not_confirmed')
     },
     async joinHousehold(localId) {
       const { data, error } = await sb.rpc('join_or_create_household', { local_id: localId })

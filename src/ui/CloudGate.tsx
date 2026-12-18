@@ -19,60 +19,77 @@ export const useCloud = () => useContext(Ctx)
 
 const INTERVAL_MS = 60_000
 
+const AUTH_ERRORS: Record<string, string> = {
+  invalid_credentials: 'Correo o contraseña incorrectos.',
+  user_already_exists: 'Ese correo ya tiene cuenta. Entra con tu contraseña.',
+  email_exists: 'Ese correo ya tiene cuenta. Entra con tu contraseña.',
+  weak_password: 'La contraseña es muy débil. Usa al menos 8 caracteres.',
+  over_request_rate_limit: 'Demasiados intentos. Espera un minuto e inténtalo otra vez.',
+  email_not_confirmed: 'Esta cuenta aún no está activada.',
+}
+const MIN_PASSWORD = 8
+
 function Login({ cloud, onDone }: { cloud: CloudClient; onDone: (email: string) => void }) {
+  const [mode, setMode] = useState<'login' | 'signup'>('login')
   const [email, setEmail] = useState('')
-  const [code, setCode] = useState('')
-  const [step, setStep] = useState<'email' | 'code'>('email')
+  const [password, setPassword] = useState('')
+  const [repeat, setRepeat] = useState('')
+  const [show, setShow] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const signup = mode === 'signup'
 
-  async function send(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault()
+    if (signup && password !== repeat) return setError('Las contraseñas no coinciden.')
     setBusy(true)
     setError('')
     try {
-      await cloud.sendCode(email.trim())
-      setStep('code')
-    } catch {
-      setError('No se pudo enviar el código. Revisa el correo y tu conexión.')
+      const mail = email.trim().toLowerCase()
+      await (signup ? cloud.signUp(mail, password) : cloud.signIn(mail, password))
+      onDone(mail)
+    } catch (err) {
+      const code = err instanceof Error ? err.message : ''
+      setError(AUTH_ERRORS[code] ?? (navigator.onLine ? 'No se pudo entrar. Inténtalo otra vez.' : 'Sin conexión. Conéctate a internet para entrar la primera vez.'))
     } finally {
       setBusy(false)
     }
   }
 
-  async function verify(e: FormEvent) {
-    e.preventDefault()
-    setBusy(true)
+  const switchMode = () => {
+    setMode(signup ? 'login' : 'signup')
     setError('')
-    try {
-      await cloud.verifyCode(email.trim(), code.trim())
-      onDone(email.trim())
-    } catch {
-      setError('El código no es válido o ya venció. Pide uno nuevo.')
-    } finally {
-      setBusy(false)
-    }
+    setRepeat('')
   }
+  const valid = email.includes('@') && password.length >= MIN_PASSWORD && (!signup || repeat.length > 0)
 
   return (
     <main className="pin" style={{ maxWidth: 420, margin: '0 auto' }}>
       <h1 className="pin__title">Finanzas Claras</h1>
       <p className="muted" style={{ textAlign: 'center', margin: 0 }}>
-        Entra una sola vez con tu correo. Así tus datos quedan respaldados y se ven igual en el celular y en la PC.
+        {signup
+          ? 'Crea tu cuenta una sola vez. Así tus datos quedan respaldados y se ven igual en el celular y en la PC.'
+          : 'Entra con tu correo y contraseña. Solo se pide la primera vez en cada equipo.'}
       </p>
-      {step === 'email' ? (
-        <form onSubmit={send} style={{ width: '100%' }}>
-          <label className="field"><span>Tu correo</span><input className="input" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required /></label>
-          <button type="submit" className="btn btn--primary btn--block" disabled={busy || !email.includes('@')}>Enviarme un código</button>
-        </form>
-      ) : (
-        <form onSubmit={verify} style={{ width: '100%' }}>
-          <p>Te enviamos un código a <b>{email}</b>.</p>
-          <label className="field"><span>Código de 6 dígitos</span><input className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e => setCode(e.target.value)} autoFocus /></label>
-          <button type="submit" className="btn btn--primary btn--block" disabled={busy || code.trim().length !== 6}>Entrar</button>
-          <button type="button" className="btn btn--block" style={{ marginTop: '0.5rem' }} onClick={() => setStep('email')}>Cambiar correo</button>
-        </form>
-      )}
+      <form onSubmit={submit} style={{ width: '100%' }}>
+        <label className="field"><span>Tu correo</span><input className="input" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required /></label>
+        <label className="field">
+          <span>Contraseña</span>
+          <input className="input" type={show ? 'text' : 'password'} autoComplete={signup ? 'new-password' : 'current-password'} minLength={MIN_PASSWORD} value={password} onChange={e => setPassword(e.target.value)} required />
+        </label>
+        {signup && (
+          <label className="field">
+            <span>Repite la contraseña</span>
+            <input className="input" type={show ? 'text' : 'password'} autoComplete="new-password" value={repeat} onChange={e => setRepeat(e.target.value)} required />
+          </label>
+        )}
+        <label className="check"><input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} /> Mostrar contraseña</label>
+        {signup && <p className="muted" style={{ fontSize: '0.9rem' }}>Mínimo {MIN_PASSWORD} caracteres. Guárdala bien: la usarás para entrar en otros equipos.</p>}
+        <button type="submit" className="btn btn--primary btn--block" disabled={busy || !valid}>{signup ? 'Crear cuenta' : 'Entrar'}</button>
+        <button type="button" className="btn btn--block" style={{ marginTop: '0.5rem' }} onClick={switchMode}>
+          {signup ? 'Ya tengo cuenta' : 'Crear una cuenta nueva'}
+        </button>
+      </form>
       <p className="pin__error" role="alert">{error}</p>
     </main>
   )
