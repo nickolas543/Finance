@@ -1,15 +1,12 @@
 import { Route } from 'react-router'
-import { QuickEntry } from './screens/QuickEntry'
-import { Dashboard } from './screens/Dashboard'
-import { Movements } from './screens/Movements'
-import { Stats } from './screens/Stats'
-import { Debts } from './screens/Debts'
 import { Bills } from './screens/Bills'
+import { Dashboard } from './screens/Dashboard'
+import { Debts } from './screens/Debts'
+import { Movements } from './screens/Movements'
+import { QuickEntry } from './screens/QuickEntry'
 import { Report } from './screens/Report'
-
-function Pending({ name }: { name: string }) {
-  return <h1>{name}</h1>
-}
+import { Settings } from './screens/Settings'
+import { Stats } from './screens/Stats'
 
 export const AppRoutes = (
   <>
@@ -20,6 +17,6 @@ export const AppRoutes = (
     <Route path="deudas" element={<Debts />} />
     <Route path="pagos" element={<Bills />} />
     <Route path="reporte" element={<Report />} />
-    <Route path="ajustes" element={<Pending name="Ajustes" />} />
+    <Route path="ajustes" element={<Settings />} />
   </>
 )
