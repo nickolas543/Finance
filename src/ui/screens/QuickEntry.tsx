@@ -5,6 +5,7 @@ import { normalize, trimPunct } from '../../domain/parser/normalize'
 import { CONFIDENCE_THRESHOLD, parseEntry, type ParsedEntry } from '../../domain/parser/parseEntry'
 import { categoryTotal } from '../../domain/stats'
 import type { Category, Kind, Movement } from '../../domain/types'
+import { sortCategories } from '../../domain/categories'
 import { useApp, useRows } from '../AppContext'
 import { useSpeech } from '../hooks/useSpeech'
 
@@ -22,7 +23,7 @@ function mainWord(description: string): string | null {
 
 export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
   const { repo, today } = useApp()
-  const cats = useRows<Category>('categories') ?? []
+  const cats = sortCategories(useRows<Category>('categories') ?? [])
   const [text, setText] = useState('')
   const [draft, setDraft] = useState<Draft | null>(null)
   const [done, setDone] = useState('')
