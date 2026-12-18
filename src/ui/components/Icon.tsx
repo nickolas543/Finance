@@ -31,12 +31,11 @@ export function Icon({ name, size = 22 }: { name: IconName; size?: number }) {
   )
 }
 
-/** Marca de Finance: una F de dos trazos dentro de un sello redondeado. */
+/** Marca de Finance: la F del logo sobre un sello azul marino. */
 export function Mark({ size = 32 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-      <rect width="32" height="32" rx="9" fill="#2D6CDF" />
-      <path d="M11 23V9h11M11 16h8" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    <span className="mark" style={{ width: size, height: size }} aria-hidden="true">
+      <img src="/img/logo-f.png" alt="" height={Math.round(size * 0.68)} />
+    </span>
   )
 }

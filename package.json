@@ -12,7 +12,9 @@
     "icons": "node scripts/make-icons.mjs",
     "preview": "vite preview",
     "desktop:dev": "tauri dev",
-    "desktop:build": "tauri build"
+    "desktop:build": "tauri build",
+    "tauri": "tauri",
+    "android:build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/android-build.ps1"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
