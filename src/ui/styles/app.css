@@ -302,7 +302,7 @@ dialog.sheet::backdrop { background: rgb(6 20 48 / 0.5); }
   min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; padding: 1.5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
   background:
     linear-gradient(180deg, rgb(6 20 48 / 0.35) 0%, rgb(6 20 48 / 0.05) 35%, rgb(6 20 48 / 0.6) 100%),
-    url('/img/login.webp') center / cover no-repeat,
+    url('/img/login.webp') 60% 30% / cover no-repeat,
     url('/img/contour.svg') center / cover no-repeat,
     var(--navy);
   color: var(--on-navy);
