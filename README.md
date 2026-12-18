@@ -1,0 +1,77 @@
+# Finanzas Claras
+
+App de finanzas para la casa: gastos, ingresos, deudas y pagos del mes, con porcentajes por categoría y un reporte de una hoja para imprimir. Funciona en celular y PC, se instala como app (PWA) y sigue funcionando sin internet.
+
+Lo que la separa de una hoja de Excel: se registra escribiendo o dictando una frase como **"gasté 50 soles en comida"**, y la app pone el monto, la categoría y la fecha.
+
+## Qué hace
+
+- **Caja rápida** (texto o micrófono). Un intérprete local entiende montos, números en palabras, fechas ("ayer", "el lunes", "12/11") y categorías. Si no está seguro y hay nube, pregunta a Claude Haiku.
+- **Inicio**: lo que entró, lo que salió, lo que queda, el mayor gasto y los pagos que se acercan.
+- **Movimientos**: buscar, filtrar, editar y una papelera de 30 días.
+- **Estadísticas**: torta por categoría con porcentajes que suman 100, comparación con el período anterior y barras de 6 meses.
+- **Deudas**: lo que debes y lo que te deben, con abonos y avance.
+- **Pagos fijos**: pensiones, universidad, celulares y servicios, con calendario, repetición mensual y avisos.
+- **Reporte A4**: todas las estadísticas en una sola hoja, para imprimir o guardar en PDF.
+- **PIN de 4 dígitos** y datos guardados en el equipo (IndexedDB).
+- **Nube opcional** (Supabase): respaldo y la misma información en varios equipos de la familia, con login por código al correo.
+
+## Desarrollo
+
+```powershell
+npm install
+npm run dev          # http://localhost:5173
+npm test             # pruebas unitarias (Vitest)
+npm run test:e2e     # pruebas de punta a punta (Playwright)
+npm run build        # versión de producción en dist/
+```
+
+Sin archivo `.env.local` la app funciona solo en el equipo: todo menos la nube, la IA y los avisos.
+
+## Activar la nube (opcional)
+
+Necesitas una cuenta de [Supabase](https://supabase.com) y la [CLI de Supabase](https://supabase.com/docs/guides/cli).
+
+1. Crea un proyecto en Supabase y enlázalo: `supabase link --project-ref <ref>`.
+2. Sube el esquema: `supabase db push` (corre `supabase/migrations/0001_init.sql`).
+3. **Correo con código**: en *Authentication → Email Templates → Magic Link*, el texto debe incluir `{{ .Token }}` (el código de 6 dígitos). Por ejemplo: `Tu código para Finanzas Claras es {{ .Token }}`.
+4. Copia `.env.example` como `.env.local` y completa `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (*Project Settings → API*).
+
+### Respaldo con IA (Claude Haiku)
+
+Solo se envía la frase y los nombres de las categorías, nunca el historial.
+
+```powershell
+supabase secrets set ANTHROPIC_API_KEY=<tu clave de la Consola de Claude>
+supabase functions deploy parse-entry
+```
+
+### Avisos de pagos
+
+1. Genera las claves: `npx web-push generate-vapid-keys`.
+2. Pon la pública en `.env.local` como `VITE_VAPID_PUBLIC_KEY`.
+3. Guarda los secretos y despliega:
+   ```powershell
+   supabase secrets set VAPID_PUBLIC_KEY=<pública> VAPID_PRIVATE_KEY=<privada> VAPID_SUBJECT=mailto:<tu correo> CRON_SECRET=<texto largo al azar>
+   supabase functions deploy send-reminders
+   ```
+4. En el editor SQL de Supabase guarda en Vault la URL del proyecto y el mismo `CRON_SECRET` (las instrucciones están al inicio de `supabase/migrations/0002_cron.sql`). Luego corre ese archivo. Los avisos salen todos los días a las 8:00 a. m. de Lima.
+5. En la app, en **Ajustes → Avisos de pagos**, toca *Activar avisos en este equipo* en cada celular o PC. En iPhone, primero hay que agregar la app a la pantalla de inicio.
+
+## Publicar (Netlify)
+
+`netlify.toml` ya trae el build y la regla para rutas. En Netlify, importa el repositorio y añade las mismas variables `VITE_…` de `.env.local` en *Site configuration → Environment variables*.
+
+Para instalarla: en Android con Chrome, menú ⋮ → *Instalar app*. En iPhone con Safari, Compartir → *Agregar a inicio*. En PC con Chrome o Edge, el ícono de instalar en la barra de direcciones.
+
+## Estructura
+
+```
+src/domain     reglas puras: dinero, fechas, estadísticas, deudas, pagos, intérprete
+src/data       base local (Dexie), repositorio, sincronización, Supabase
+src/ui         pantallas y componentes (React)
+src/push       suscripción a avisos
+supabase/      esquema SQL, cron y funciones (parse-entry, send-reminders)
+e2e/           pruebas con Playwright
+docs/          diseño y plan
+```
