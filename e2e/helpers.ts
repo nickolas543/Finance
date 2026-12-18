@@ -5,8 +5,13 @@ export async function unlock(page: Page, path = '/') {
   await page.goto(path)
   const title = page.getByRole('heading', { level: 1 })
   await title.waitFor()
-  const times = (await title.textContent())?.startsWith('Crea') ? 8 : 4
-  for (let i = 0; i < times; i++) await page.getByRole('button', { name: '1', exact: true }).click()
+  const one = page.getByRole('button', { name: '1', exact: true })
+  const creating = (await title.textContent())?.startsWith('Crea')
+  for (let i = 0; i < 4; i++) await one.click()
+  if (creating) {
+    await page.getByRole('heading', { name: 'Repite tu PIN' }).waitFor()
+    for (let i = 0; i < 4; i++) await one.click()
+  }
   await page.getByRole('navigation').waitFor()
 }
 
