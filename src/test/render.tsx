@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { FinanzasDB } from '../data/db'
 import { createRepo } from '../data/repo'
-import type { Category } from '../domain/types'
+import type { Bill, Category, Debt, DebtPayment, Movement } from '../domain/types'
 import { AppProvider, type AppCtx } from '../ui/AppContext'
 
 export const TEST_TODAY = '2026-12-17'
@@ -29,7 +29,7 @@ export async function seedScenario(ctx: Awaited<ReturnType<typeof setupDb>>) {
   const { repo, cat } = ctx
   const acc = (await repo.all<{ id: string }>('accounts'))[0].id
   const mov = async (kind: 'income' | 'expense', cents: number, name: string, date = '2026-12-10') =>
-    repo.put('movements', {
+    repo.put<Movement>('movements', {
       kind, amountCents: cents, date, categoryId: (await cat(name)).id, accountId: acc, description: name,
       rawText: null, source: 'form', debtPaymentId: null, billId: null,
     })
@@ -40,11 +40,11 @@ export async function seedScenario(ctx: Awaited<ReturnType<typeof setupDb>>) {
   await mov('expense', 30000, 'Salud')
   await mov('expense', 20000, 'Otros')
   await mov('expense', 76271, 'Comida', '2026-11-10')
-  const debt = await repo.put<import('../domain/types').Debt>('debts', {
+  const debt = await repo.put<Debt>('debts', {
     counterparty: 'Banco', direction: 'i_owe', originalCents: 100000, interestPct: null, startDate: '2026-01-01', dueDate: '2027-06-30', installments: 10,
   })
-  await repo.put('debtPayments', { debtId: debt.id, amountCents: 30000, date: '2026-06-01', accountId: acc })
-  await repo.put('bills', {
+  await repo.put<DebtPayment>('debtPayments', { debtId: debt.id, amountCents: 30000, date: '2026-06-01', accountId: acc })
+  await repo.put<Bill>('bills', {
     concept: 'Pensión colegio', amountCents: 85000, categoryId: (await cat('Pensiones')).id, dueDate: '2026-12-19',
     recurrence: 'monthly', anchorDay: 19, remindDays: [3, 1, 0], status: 'pending',
   })
