@@ -51,3 +51,6 @@ export default function App() {
     </AppProvider>
   )
 }
+
+// Solo en desarrollo: acceso para pruebas de punta a punta (no existe en producción).
+if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__finanzas = ctx

@@ -1,0 +1,35 @@
+/* Reporte A4: en pantalla se ve como una hoja; al imprimir ocupa exactamente una. */
+.report-tools { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: end; margin-bottom: 1rem; }
+.sheet-wrap { overflow-x: auto; padding-bottom: 1rem; }
+.sheet {
+  width: 210mm; min-height: 297mm; padding: 12mm; margin: 0 auto; background: #fff; color: #111;
+  box-shadow: var(--shadow); font-size: 10pt; line-height: 1.35;
+}
+.sheet h1 { font-size: 18pt; margin: 0; color: var(--accent); }
+.sheet h2 { font-size: 11pt; margin: 0 0 2mm; text-transform: uppercase; letter-spacing: 0.04em; color: #333; }
+.sheet__head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid var(--accent); padding-bottom: 2mm; margin-bottom: 4mm; }
+.sheet__head p { margin: 0; color: #555; }
+.sheet__kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin-bottom: 5mm; }
+.sheet__kpi { border: 1px solid #ddd; border-radius: 3mm; padding: 2.5mm 3mm; }
+.sheet__kpi p { margin: 0; font-size: 8.5pt; color: #555; }
+.sheet__kpi b { display: block; font-size: 13pt; font-variant-numeric: tabular-nums; }
+.sheet__row { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; margin-bottom: 5mm; break-inside: avoid; }
+.sheet__cats { display: grid; grid-template-columns: 46mm 1fr; gap: 3mm; align-items: center; }
+.sheet .cat-table { font-size: 9pt; }
+.sheet .cat-table td, .sheet .cat-table th { padding: 1.2mm 1mm; }
+.sheet .mini { width: 100%; border-collapse: collapse; font-size: 9pt; }
+.sheet .mini td { padding: 1.2mm 1mm; border-bottom: 1px solid #eee; }
+.sheet .mini .r { text-align: right; font-variant-numeric: tabular-nums; }
+.sheet ul.summary { margin: 0; padding-left: 5mm; }
+.sheet__foot { margin-top: 4mm; font-size: 8pt; color: #888; text-align: center; }
+
+@page { size: A4 portrait; margin: 0; }
+@media print {
+  .nav, .no-print { display: none !important; }
+  .shell { display: block; }
+  .content { padding: 0; max-width: none; }
+  body { background: #fff; }
+  .sheet-wrap { overflow: visible; padding: 0; }
+  .sheet { box-shadow: none; width: 210mm; height: 296mm; min-height: 0; overflow: hidden; margin: 0; break-after: avoid; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
