@@ -6,6 +6,7 @@ import { parseAmountToCents } from '../../domain/money'
 import type { Bill, Category } from '../../domain/types'
 import { useApp, useRows } from '../AppContext'
 import { Money } from '../components/Money'
+import { Icon } from '../components/Icon'
 
 const REPEAT: [Recurrence, string][] = [['none', 'No se repite'], ['weekly', 'Cada semana'], ['monthly', 'Cada mes'], ['yearly', 'Cada año']]
 export const DEFAULT_REMIND_DAYS = [3, 1, 0]
@@ -101,7 +102,7 @@ function Calendar({ bills, today }: { bills: Bill[]; today: string }) {
               <b>{i + 1}</b>
               {items.map(b => (
                 <span key={b.id} className={`cal__mark${isOverdue(b, today) ? ' cal__mark--overdue' : ''}`} title={b.concept}>
-                  {b.status === 'paid' ? '✓ ' : ''}{b.concept}
+                  {b.concept}
                 </span>
               ))}
             </div>
@@ -134,7 +135,7 @@ export function Bills() {
       {creating ? (
         <NewBillForm cats={cats} onDone={() => setCreating(false)} />
       ) : (
-        <button type="button" className="btn btn--primary btn--block" style={{ marginBottom: '1rem' }} onClick={() => setCreating(true)}>＋ Nuevo pago</button>
+        <button type="button" className="btn btn--primary btn--block" style={{ marginBottom: '1rem' }} onClick={() => setCreating(true)}><Icon name="plus" size={20} /> Nuevo pago</button>
       )}
 
       {view === 'calendar' ? (
@@ -153,7 +154,7 @@ export function Bills() {
                     </div>
                     <span className="list__amount"><Money cents={b.amountCents} /></span>
                     <button type="button" className="btn btn--small btn--primary" onClick={() => void repo.payBill(b.id, t)}>Marcar pagado</button>
-                    <button type="button" className="btn btn--small" aria-label={`Eliminar ${b.concept}`} onClick={() => void repo.softDelete('bills', b.id)}>🗑️</button>
+                    <button type="button" className="btn btn--small" aria-label={`Eliminar ${b.concept}`} onClick={() => void repo.softDelete('bills', b.id)}>Eliminar</button>
                   </li>
                 ))}
               </ul>
@@ -165,7 +166,7 @@ export function Bills() {
               <ul className="list">
                 {paid.map(b => (
                   <li key={b.id}>
-                    <div className="list__main"><p className="list__title">✓ {b.concept}</p><p className="list__sub">{b.dueDate}</p></div>
+                    <div className="list__main"><p className="list__title">{b.concept}</p><p className="list__sub">{b.dueDate}</p></div>
                     <span className="list__amount"><Money cents={b.amountCents} /></span>
                   </li>
                 ))}

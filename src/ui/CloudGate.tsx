@@ -3,6 +3,7 @@ import type { CloudClient } from '../data/supabase'
 import { adoptHousehold, createSync, dedupeCategories, type RemoteStore, type Sync } from '../data/sync'
 import { enableReminders, type ReminderResult } from '../push/subscribe'
 import { useApp } from './AppContext'
+import { Mark } from './components/Icon'
 
 export type SyncState = 'ok' | 'syncing' | 'offline' | 'error'
 type CloudCtx = {
@@ -28,6 +29,11 @@ const AUTH_ERRORS: Record<string, string> = {
   email_not_confirmed: 'Esta cuenta aún no está activada.',
 }
 const MIN_PASSWORD = 8
+
+function greeting(now = new Date()): string {
+  const h = Number(new Intl.DateTimeFormat('es-PE', { hour: 'numeric', hourCycle: 'h23', timeZone: 'America/Lima' }).format(now))
+  return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'
+}
 
 function Login({ cloud, onDone }: { cloud: CloudClient; onDone: (email: string) => void }) {
   const [mode, setMode] = useState<'login' | 'signup'>('login')
@@ -64,33 +70,36 @@ function Login({ cloud, onDone }: { cloud: CloudClient; onDone: (email: string) 
   const valid = email.includes('@') && password.length >= MIN_PASSWORD && (!signup || repeat.length > 0)
 
   return (
-    <main className="pin" style={{ maxWidth: 420, margin: '0 auto' }}>
-      <h1 className="pin__title">Finanzas Claras</h1>
-      <p className="muted" style={{ textAlign: 'center', margin: 0 }}>
-        {signup
-          ? 'Crea tu cuenta una sola vez. Así tus datos quedan respaldados y se ven igual en el celular y en la PC.'
-          : 'Entra con tu correo y contraseña. Solo se pide la primera vez en cada equipo.'}
-      </p>
-      <form onSubmit={submit} style={{ width: '100%' }}>
-        <label className="field"><span>Tu correo</span><input className="input" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required /></label>
-        <label className="field">
-          <span>Contraseña</span>
-          <input className="input" type={show ? 'text' : 'password'} autoComplete={signup ? 'new-password' : 'current-password'} minLength={MIN_PASSWORD} value={password} onChange={e => setPassword(e.target.value)} required />
-        </label>
-        {signup && (
+    <main className="auth">
+      <p className="auth__brand"><Mark size={32} /> Finance</p>
+      <div className="auth__card">
+        <h1 className="auth__hello">{signup ? 'Bienvenido' : greeting()}</h1>
+        <p className="auth__lead">
+          {signup
+            ? 'Crea tu cuenta una sola vez. Así tus datos quedan respaldados y se ven igual en el celular y en la PC.'
+            : 'Entra con tu correo y contraseña. Solo se pide la primera vez en cada equipo.'}
+        </p>
+        <form onSubmit={submit}>
+          <label className="field"><span>Tu correo</span><input className="input" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required /></label>
           <label className="field">
-            <span>Repite la contraseña</span>
-            <input className="input" type={show ? 'text' : 'password'} autoComplete="new-password" value={repeat} onChange={e => setRepeat(e.target.value)} required />
+            <span>Contraseña</span>
+            <input className="input" type={show ? 'text' : 'password'} autoComplete={signup ? 'new-password' : 'current-password'} minLength={MIN_PASSWORD} value={password} onChange={e => setPassword(e.target.value)} required />
           </label>
-        )}
-        <label className="check"><input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} /> Mostrar contraseña</label>
-        {signup && <p className="muted" style={{ fontSize: '0.9rem' }}>Mínimo {MIN_PASSWORD} caracteres. Guárdala bien: la usarás para entrar en otros equipos.</p>}
-        <button type="submit" className="btn btn--primary btn--block" disabled={busy || !valid}>{signup ? 'Crear cuenta' : 'Entrar'}</button>
-        <button type="button" className="btn btn--block" style={{ marginTop: '0.5rem' }} onClick={switchMode}>
-          {signup ? 'Ya tengo cuenta' : 'Crear una cuenta nueva'}
-        </button>
-      </form>
-      <p className="pin__error" role="alert">{error}</p>
+          {signup && (
+            <label className="field">
+              <span>Repite la contraseña</span>
+              <input className="input" type={show ? 'text' : 'password'} autoComplete="new-password" value={repeat} onChange={e => setRepeat(e.target.value)} required />
+            </label>
+          )}
+          <label className="check"><input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} /> Mostrar contraseña</label>
+          {signup && <p className="auth__note">Mínimo {MIN_PASSWORD} caracteres. Guárdala bien: la usarás para entrar en otros equipos.</p>}
+          <button type="submit" className="btn btn--primary btn--block" disabled={busy || !valid}>{busy ? 'Un momento…' : signup ? 'Crear cuenta' : 'Entrar'}</button>
+          <button type="button" className="btn btn--ghost btn--block" style={{ marginTop: '0.6rem' }} onClick={switchMode}>
+            {signup ? 'Ya tengo cuenta' : 'Crear una cuenta nueva'}
+          </button>
+        </form>
+        <p className="pin__error" role="alert">{error}</p>
+      </div>
     </main>
   )
 }

@@ -1,4 +1,4 @@
-# Finanzas Claras
+# Finance
 
 App de finanzas para la casa: gastos, ingresos, deudas y pagos del mes, con porcentajes por categoría y un reporte de una hoja para imprimir. Funciona en celular y PC, se instala como app (PWA) y sigue funcionando sin internet.
 

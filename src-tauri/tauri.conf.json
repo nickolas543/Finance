@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Finanzas Claras",
+  "productName": "Finance",
   "version": "1.0.0",
   "identifier": "pe.finanzasclaras.app",
   "build": {
@@ -12,14 +12,14 @@
   "app": {
     "windows": [
       {
-        "title": "Finanzas Claras",
+        "title": "Finance",
         "width": 1200,
         "height": 820,
         "minWidth": 380,
         "minHeight": 560,
         "center": true,
         "resizable": true,
-        "backgroundColor": "#f5f3ee"
+        "backgroundColor": "#0b2552"
       }
     ],
     "security": {

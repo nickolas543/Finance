@@ -1,4 +1,5 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useLocation } from 'react-router'
 import { periodOf } from '../../domain/dates'
 import { formatPEN, parseAmountToCents } from '../../domain/money'
 import { normalize, trimPunct } from '../../domain/parser/normalize'
@@ -8,6 +9,7 @@ import type { Category, Kind, Movement } from '../../domain/types'
 import { sortCategories } from '../../domain/categories'
 import { useApp, useRows } from '../AppContext'
 import { useSpeech } from '../hooks/useSpeech'
+import { Icon } from '../components/Icon'
 
 export type RemoteParse = (text: string, cats: Category[], today: string) => Promise<ParsedEntry | null>
 
@@ -29,6 +31,8 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
   const [done, setDone] = useState('')
   const [thinking, setThinking] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  const location = useLocation()
+  const incoming = useRef<string | null>((location.state as { text?: string } | null)?.text || null)
 
   async function interpret(raw: string) {
     const phrase = raw.trim()
@@ -50,6 +54,15 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
       amountText: parsed.amountCents ? (parsed.amountCents / 100).toFixed(2) : '',
     })
   }
+
+  // Frase escrita en Inicio: se interpreta apenas cargan las categorías.
+  useEffect(() => {
+    const t = incoming.current
+    if (!t || cats.length === 0) return
+    incoming.current = null
+    setText(t)
+    void interpret(t)
+  })
 
   const speech = useSpeech(t => {
     setText(t)
@@ -81,9 +94,9 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
     const amount = formatPEN(draft.amountCents)
     if (draft.kind === 'expense') {
       const total = categoryTotal(await repo.all<Movement>('movements'), cat.id, periodOf(today(), 'month'))
-      setDone(`✅ Guardado. Llevas ${formatPEN(total)} en ${cat.name} este mes.`)
+      setDone(`Guardado. Llevas ${formatPEN(total)} en ${cat.name} este mes.`)
     } else {
-      setDone(`✅ Guardado: ingreso de ${amount} en ${cat.name}.`)
+      setDone(`Guardado: ingreso de ${amount} en ${cat.name}.`)
     }
     setDraft(null)
     setText('')
@@ -110,14 +123,17 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
         />
         {speech.supported && (
           <button type="button" className="quick__mic" onClick={speech.start} aria-pressed={speech.listening} aria-label="Dictar">
-            🎤
+            <Icon name="mic" />
           </button>
         )}
+        <button type="submit" className="quick__send" aria-label="Interpretar">
+          <Icon name="send" />
+        </button>
       </form>
       <p className="quick__hint">Escribe o dicta como lo dirías: “ayer 12,50 menú”, “pensión 850”, “me pagaron el sueldo 3,500”.</p>
 
       {thinking && <p className="muted">Entendiendo la frase…</p>}
-      {done && <p className="done" role="status">{done}</p>}
+      {done && <p className="done" role="status"><Icon name="check" />{done}</p>}
 
       {draft && (
         <div className="card" aria-label="Confirmar registro">

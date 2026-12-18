@@ -4,18 +4,18 @@ import type { Account, Category, Kind } from './types'
 type SeedCat = [name: string, icon: string, color: string, kind: Kind, keywords: string[], system?: 'debts']
 
 const SEED: SeedCat[] = [
-  ['Universidad', '🎓', '#4f46e5', 'expense', ['universidad', 'upc', 'usil', 'ciclo', 'matricula', 'facultad', 'credito']],
-  ['Pensiones', '🏫', '#0891b2', 'expense', ['pension', 'colegio', 'mensualidad', 'cuota escolar']],
-  ['Celulares', '📱', '#7c3aed', 'expense', ['celular', 'recarga', 'plan', 'claro', 'movistar', 'entel', 'bitel', 'chip']],
-  ['Casa y servicios', '🏠', '#0d9488', 'expense', ['luz', 'agua', 'internet', 'gas', 'alquiler', 'cable', 'enel', 'sedapal', 'luz del sur', 'mantenimiento']],
-  ['Comida', '🍲', '#ea580c', 'expense', ['comida', 'almuerzo', 'menu', 'mercado', 'cena', 'desayuno', 'pollo', 'supermercado', 'plaza vea', 'tottus', 'metro', 'pan', 'chifa', 'polleria']],
-  ['Transporte', '🚌', '#2563eb', 'expense', ['taxi', 'combi', 'pasaje', 'gasolina', 'grifo', 'uber', 'didi', 'bus', 'cabify', 'peaje']],
-  ['Salud', '💊', '#dc2626', 'expense', ['farmacia', 'medicina', 'doctor', 'consulta', 'clinica', 'inkafarma', 'mifarma', 'dentista', 'analisis']],
-  ['Deudas', '💳', '#64748b', 'expense', ['deuda', 'prestamo', 'tarjeta', 'abono'], 'debts'],
-  ['Otros', '📦', '#78716c', 'expense', []],
-  ['Sueldo', '💼', '#16a34a', 'income', ['sueldo', 'quincena', 'salario', 'pago del trabajo', 'gratificacion', 'cts']],
-  ['Negocio', '🏪', '#65a30d', 'income', ['venta', 'negocio', 'vendi']],
-  ['Otros ingresos', '💰', '#15803d', 'income', []],
+  ['Universidad', '🎓', '#1f4fb5', 'expense', ['universidad', 'upc', 'usil', 'ciclo', 'matricula', 'facultad', 'credito']],
+  ['Pensiones', '🏫', '#12857a', 'expense', ['pension', 'colegio', 'mensualidad', 'cuota escolar']],
+  ['Celulares', '📱', '#7451d9', 'expense', ['celular', 'recarga', 'plan', 'claro', 'movistar', 'entel', 'bitel', 'chip']],
+  ['Casa y servicios', '🏠', '#2f9bd6', 'expense', ['luz', 'agua', 'internet', 'gas', 'alquiler', 'cable', 'enel', 'sedapal', 'luz del sur', 'mantenimiento']],
+  ['Comida', '🍲', '#e0703a', 'expense', ['comida', 'almuerzo', 'menu', 'mercado', 'cena', 'desayuno', 'pollo', 'supermercado', 'plaza vea', 'tottus', 'metro', 'pan', 'chifa', 'polleria']],
+  ['Transporte', '🚌', '#c98a12', 'expense', ['taxi', 'combi', 'pasaje', 'gasolina', 'grifo', 'uber', 'didi', 'bus', 'cabify', 'peaje']],
+  ['Salud', '💊', '#d04a5e', 'expense', ['farmacia', 'medicina', 'doctor', 'consulta', 'clinica', 'inkafarma', 'mifarma', 'dentista', 'analisis']],
+  ['Deudas', '💳', '#5b6b85', 'expense', ['deuda', 'prestamo', 'tarjeta', 'abono'], 'debts'],
+  ['Otros', '📦', '#9aa6b8', 'expense', []],
+  ['Sueldo', '💼', '#0f7f74', 'income', ['sueldo', 'quincena', 'salario', 'pago del trabajo', 'gratificacion', 'cts']],
+  ['Negocio', '🏪', '#3d9a5b', 'income', ['venta', 'negocio', 'vendi']],
+  ['Otros ingresos', '💰', '#6fb7a8', 'income', []],
 ]
 
 export function seedCategories(householdId: string, now: string): Category[] {

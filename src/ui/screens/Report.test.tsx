@@ -8,7 +8,7 @@ test('contiene las secciones en orden', async () => {
   renderWith(ctx, <Report />, '/reporte?periodo=2026-12')
   await screen.findByRole('heading', { name: 'Finanzas de la casa' })
   expect(screen.getAllByRole('heading').map(h => h.textContent)).toEqual(
-    ['Finanzas de la casa', 'Gastos por categoría', 'Últimos 6 meses', 'Deudas', 'Próximos pagos', 'Resumen'])
+    ['Finanzas de la casa', 'Gastos por categoría', 'Gastos de los últimos 6 meses (S/)', 'Deudas', 'Próximos pagos', 'Resumen'])
   expect(screen.getByLabelText('Saldo')).toHaveTextContent('S/ 500.00')
   expect(screen.getByRole('button', { name: /Imprimir/ })).toBeInTheDocument()
 })

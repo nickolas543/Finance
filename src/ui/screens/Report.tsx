@@ -6,6 +6,7 @@ import { useApp } from '../AppContext'
 import { BarChart6 } from '../components/BarChart6'
 import { CategoryTable } from '../components/CategoryTable'
 import { PieChart } from '../components/PieChart'
+import { Icon, Mark } from '../components/Icon'
 import { useFinance } from '../hooks/useFinance'
 import '../styles/print.css'
 
@@ -72,20 +73,23 @@ export function Report() {
             </select>
           </label>
         )}
-        <button type="button" className="btn btn--primary" onClick={() => window.print()}>🖨️ Imprimir / PDF</button>
+        <button type="button" className="btn btn--primary" onClick={() => window.print()}><Icon name="print" size={20} /> Imprimir o guardar PDF</button>
       </div>
 
       <div className="sheet-wrap">
         <article className="sheet">
           <header className="sheet__head">
-            <h1>Finanzas de la casa</h1>
-            <p><b style={{ textTransform: 'capitalize' }}>{periodLabel(period)}</b> · impreso el {t}</p>
+            <div className="sheet__brand"><Mark size={26} /> Finance</div>
+            <div className="sheet__title">
+              <h1>Finanzas de la casa</h1>
+              <p><span className="cap">{periodLabel(period)}</span> · emitido el {t.split('-').reverse().join('/')}</p>
+            </div>
           </header>
 
           <div className="sheet__kpis">
             <div className="sheet__kpi"><p>Ingresos</p><b>{formatPEN(f.summary.incomeCents)}</b></div>
             <div className="sheet__kpi"><p>Gastos</p><b>{formatPEN(f.summary.expenseCents)}</b></div>
-            <div className="sheet__kpi" aria-label="Saldo"><p>Saldo</p><b className={f.summary.balanceCents < 0 ? 'neg' : 'pos'}>{formatPEN(f.summary.balanceCents)}</b></div>
+            <div className="sheet__kpi sheet__kpi--main" aria-label="Saldo"><p>Saldo</p><b className={f.summary.balanceCents < 0 ? 'neg' : 'pos'}>{formatPEN(f.summary.balanceCents)}</b></div>
             <div className="sheet__kpi"><p>Deuda total</p><b>{formatPEN(f.debt.iOweCents)}</b></div>
           </div>
 
@@ -101,7 +105,7 @@ export function Report() {
 
           <div className="sheet__row">
             <section>
-              <h2>Últimos 6 meses</h2>
+              <h2>Gastos de los últimos 6 meses (S/)</h2>
               <BarChart6 data={f.monthly} width={330} height={150} animate={false} />
             </section>
             <section>
@@ -136,7 +140,7 @@ export function Report() {
                       return (
                         <tr key={b.id}>
                           <td>{b.concept}</td>
-                          <td>{d < 0 ? `vencido (${b.dueDate})` : b.dueDate}</td>
+                          <td className={d < 0 ? 'neg' : undefined}>{d < 0 ? 'Vencido' : b.dueDate.split('-').reverse().join('/')}</td>
                           <td className="r">{formatPEN(b.amountCents)}</td>
                         </tr>
                       )
@@ -150,7 +154,7 @@ export function Report() {
               <ul className="summary">{f.sentences.map(s => <li key={s}>{s}</li>)}</ul>
             </section>
           </div>
-          <p className="sheet__foot">Finanzas Claras</p>
+          <p className="sheet__foot">Montos en soles (S/). Generado con Finance a partir de los registros del hogar.</p>
         </article>
       </div>
     </section>

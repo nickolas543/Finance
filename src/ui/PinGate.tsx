@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { hashPin, verifyPin, type StoredPin } from '../security/pin'
+import { Mark } from './components/Icon'
 
 const LEN = 4
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫']
@@ -50,6 +51,7 @@ export function PinGate({ stored, onCreate, children }: Props) {
 
   return (
     <main className="pin">
+      <p className="pin__brand"><Mark size={30} /> Finance</p>
       <h1 className="pin__title">{title}</h1>
       <div className="pin__dots" aria-label={`${digits.length} de ${LEN} dígitos`}>
         {Array.from({ length: LEN }, (_, i) => (
@@ -62,8 +64,8 @@ export function PinGate({ stored, onCreate, children }: Props) {
           k === '' ? (
             <span key={i} />
           ) : (
-            <button key={i} type="button" onClick={() => press(k)} aria-label={k === '⌫' ? 'Borrar' : k}>
-              {k}
+            <button key={i} type="button" className={k === '⌫' ? 'pin__key--erase' : undefined} onClick={() => press(k)} aria-label={k === '⌫' ? 'Borrar' : k}>
+              {k === '⌫' ? 'Borrar' : k}
             </button>
           ),
         )}

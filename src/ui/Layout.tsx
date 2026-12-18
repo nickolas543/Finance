@@ -1,43 +1,48 @@
 import { NavLink, Outlet } from 'react-router'
+import { Icon, Mark, type IconName } from './components/Icon'
+import { NativeReminders } from './components/NativeReminders'
 import { SyncBadge } from './components/SyncBadge'
 
-const MAIN = [
-  { to: '/', label: 'Inicio', icon: '🏠' },
-  { to: '/movimientos', label: 'Movimientos', icon: '📋' },
-  { to: '/rapido', label: 'Registrar', icon: '＋', primary: true },
-  { to: '/estadisticas', label: 'Estadísticas', icon: '📊' },
+type Item = { to: string; label: string; icon: IconName; primary?: boolean }
+
+const MAIN: Item[] = [
+  { to: '/', label: 'Inicio', icon: 'home' },
+  { to: '/movimientos', label: 'Movimientos', icon: 'list' },
+  { to: '/rapido', label: 'Registrar', icon: 'plus', primary: true },
+  { to: '/estadisticas', label: 'Estadísticas', icon: 'chart' },
 ]
-export const MORE = [
-  { to: '/deudas', label: 'Deudas', icon: '💳' },
-  { to: '/pagos', label: 'Pagos', icon: '📅' },
-  { to: '/reporte', label: 'Reporte', icon: '🖨️' },
-  { to: '/ajustes', label: 'Ajustes', icon: '⚙️' },
+export const MORE: Item[] = [
+  { to: '/deudas', label: 'Deudas', icon: 'card' },
+  { to: '/pagos', label: 'Pagos', icon: 'calendar' },
+  { to: '/reporte', label: 'Reporte', icon: 'print' },
+  { to: '/ajustes', label: 'Ajustes', icon: 'settings' },
 ]
 
 export function Layout() {
   return (
     <div className="shell">
       <nav className="nav" aria-label="Principal">
-        <p className="nav__brand">Finanzas Claras</p>
+        <p className="nav__brand"><Mark size={30} /> Finance</p>
         {MAIN.map(i => (
           <NavLink key={i.to} to={i.to} end={i.to === '/'} className={`nav__item${i.primary ? ' nav__item--primary' : ''}`}>
-            <span aria-hidden="true">{i.icon}</span>
+            <Icon name={i.icon} />
             {i.label}
           </NavLink>
         ))}
         {MORE.map(i => (
           <NavLink key={i.to} to={i.to} className="nav__item nav__item--desktop">
-            <span aria-hidden="true">{i.icon}</span>
+            <Icon name={i.icon} />
             {i.label}
           </NavLink>
         ))}
         <NavLink to="/mas" className="nav__item nav__item--mobile">
-          <span aria-hidden="true">☰</span>
+          <Icon name="more" />
           Más
         </NavLink>
       </nav>
       <main className="content">
         <SyncBadge />
+        <NativeReminders />
         <Outlet />
       </main>
     </div>
@@ -52,7 +57,7 @@ export function More() {
         {MORE.map(i => (
           <li key={i.to}>
             <NavLink to={i.to} className="menu__item">
-              <span aria-hidden="true">{i.icon}</span> {i.label}
+              <Icon name={i.icon} /> {i.label}
             </NavLink>
           </li>
         ))}

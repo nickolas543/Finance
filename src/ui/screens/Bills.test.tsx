@@ -9,7 +9,7 @@ const pendientes = () => within(screen.getByRole('list', { name: 'Pagos pendient
 test('crear pago mensual y marcarlo pagado genera el siguiente', async () => {
   const ctx = await setupDb()
   renderWith(ctx, <Bills />)
-  await userEvent.click(await screen.findByRole('button', { name: '＋ Nuevo pago' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Nuevo pago' }))
   await userEvent.type(screen.getByLabelText('Concepto'), 'Pensión colegio')
   await userEvent.type(screen.getByLabelText('Monto'), '850')
   await userEvent.selectOptions(screen.getByLabelText('Categoría'), (await ctx.cat('Pensiones')).id)

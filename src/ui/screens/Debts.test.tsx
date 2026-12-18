@@ -7,7 +7,7 @@ import type { Debt, Movement } from '../../domain/types'
 test('crear deuda, abonar y ver progreso', async () => {
   const ctx = await setupDb()
   renderWith(ctx, <Debts />)
-  await userEvent.click(await screen.findByRole('button', { name: '＋ Nueva deuda' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Nueva deuda' }))
   await userEvent.type(screen.getByLabelText('¿A quién?'), 'Banco')
   await userEvent.type(screen.getByLabelText('Monto total'), '1000')
   await userEvent.click(screen.getByRole('button', { name: 'Guardar deuda' }))

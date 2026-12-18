@@ -4,6 +4,7 @@ import { parseAmountToCents } from '../../domain/money'
 import type { Debt, DebtPayment } from '../../domain/types'
 import { useApp, useRows } from '../AppContext'
 import { Money } from '../components/Money'
+import { Icon } from '../components/Icon'
 
 type Direction = Debt['direction']
 
@@ -144,7 +145,7 @@ export function Debts() {
       {creating ? (
         <NewDebtForm direction={direction} onDone={() => setCreating(false)} />
       ) : (
-        <button type="button" className="btn btn--primary btn--block" style={{ marginBottom: '1rem' }} onClick={() => setCreating(true)}>＋ Nueva deuda</button>
+        <button type="button" className="btn btn--primary btn--block" style={{ marginBottom: '1rem' }} onClick={() => setCreating(true)}><Icon name="plus" size={20} /> Nueva deuda</button>
       )}
       {shown.length === 0 && !creating && <p className="empty">{direction === 'i_owe' ? 'No tienes deudas registradas. 🎉' : 'Nadie te debe dinero.'}</p>}
       {shown.map(d => <DebtCard key={d.id} d={d} pays={pays} />)}

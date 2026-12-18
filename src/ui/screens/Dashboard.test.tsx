@@ -11,7 +11,7 @@ test('muestra saldo, deuda total y próximos pagos', async () => {
   expect(screen.getByLabelText('Gastos')).toHaveTextContent('S/ 2,500.00')
   expect(screen.getByLabelText('Deuda total')).toHaveTextContent('S/ 700.00')
   expect(screen.getByRole('list', { name: 'Próximos pagos' })).toHaveTextContent('Pensión colegio')
-  expect(screen.getByRole('link', { name: /registrar gasto/i })).toHaveAttribute('href', '/rapido')
+  expect(screen.getByRole('search', { name: /registrar gasto/i })).toBeInTheDocument()
   const top = screen.getAllByRole('listitem').filter(li => li.classList.contains('top-cat'))
   expect(top[0]).toHaveTextContent('Comida')
   expect(top[0]).toHaveTextContent('36 %')

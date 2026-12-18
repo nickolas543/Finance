@@ -145,7 +145,7 @@ export function Movements() {
                   {trash ? (
                     <button type="button" className="btn btn--small" onClick={() => void repo.restore('movements', m.id)}>Restaurar</button>
                   ) : (
-                    <button type="button" className="btn btn--small" aria-label={`Editar ${m.description}`} onClick={() => setEditing(m)}>✏️</button>
+                    <button type="button" className="btn btn--small" aria-label={`Editar ${m.description}`} onClick={() => setEditing(m)}>Editar</button>
                   )}
                 </li>
               )
@@ -154,7 +154,7 @@ export function Movements() {
         )}
       </div>
       <button type="button" className="btn" onClick={() => setTrash(t => !t)}>
-        {trash ? '← Volver a movimientos' : `🗑️ Papelera (${trashCount})`}
+        {trash ? '← Volver a movimientos' : `Papelera (${trashCount})`}
       </button>
     </section>
   )

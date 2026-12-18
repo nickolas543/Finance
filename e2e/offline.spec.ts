@@ -3,7 +3,7 @@ import { unlock } from './helpers'
 
 test('manifest con acceso directo a la caja rápida', async ({ request }) => {
   const m = await (await request.get('/manifest.webmanifest')).json()
-  expect(m).toMatchObject({ name: 'Finanzas Claras', lang: 'es-PE', display: 'standalone' })
+  expect(m).toMatchObject({ name: 'Finance', lang: 'es-PE', display: 'standalone' })
   expect(m.shortcuts[0]).toMatchObject({ name: 'Registrar gasto', url: '/rapido' })
 })
 
