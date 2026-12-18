@@ -11,6 +11,8 @@ type Recognition = {
 }
 
 function getCtor(): (new () => Recognition) | null {
+  // En la versión de escritorio (Tauri / WebView2) el dictado del navegador no funciona; en Windows se usa Win + H.
+  if ('__TAURI_INTERNALS__' in window) return null
   const w = window as unknown as Record<string, unknown>
   return (w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null) as (new () => Recognition) | null
 }

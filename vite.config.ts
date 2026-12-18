@@ -37,6 +37,9 @@ export default defineConfig({
       },
     }),
   ],
+  // Tauri compila en src-tauri/target; Vite no debe vigilar esa carpeta.
+  server: { watch: { ignored: ['**/src-tauri/**'] } },
+  clearScreen: false,
   test: {
     environment: 'jsdom',
     globals: true,
