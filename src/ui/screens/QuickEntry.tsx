@@ -32,7 +32,8 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
   const [thinking, setThinking] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const location = useLocation()
-  const incoming = useRef<string | null>((location.state as { text?: string } | null)?.text || null)
+  /** Navegación cuya frase ya se interpretó. */
+  const handled = useRef<string | null>(null)
 
   async function interpret(raw: string) {
     const phrase = raw.trim()
@@ -56,10 +57,11 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
   }
 
   // Frase escrita en Inicio: se interpreta apenas cargan las categorías.
+  // Puede llegar con esta pantalla ya abierta, por eso se mira cada navegación y no solo la primera.
   useEffect(() => {
-    const t = incoming.current
-    if (!t || cats.length === 0) return
-    incoming.current = null
+    const t = (location.state as { text?: string } | null)?.text
+    if (!t || cats.length === 0 || handled.current === location.key) return
+    handled.current = location.key
     setText(t)
     void interpret(t)
   })

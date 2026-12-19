@@ -1,0 +1,33 @@
+// Genera códigos de activación de un solo uso.
+//   npm run codigos -- <cantidad> <días> "nota"     ej: npm run codigos -- 1 365 "Familia Ramos"
+// Los códigos se muestran una sola vez: en la nube solo se guarda su huella.
+import { createHash, randomInt } from 'node:crypto'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const [count = '1', days = '30', note = ''] = process.argv.slice(2)
+const n = Number(count), d = Number(days)
+if (!Number.isInteger(n) || n < 1 || n > 200 || !Number.isInteger(d) || d < 1) {
+  console.error('Uso: npm run codigos -- <cantidad 1-200> <días> "nota"')
+  process.exit(1)
+}
+const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' // sin 0/O ni 1/I/L, que se confunden
+const raw = () => Array.from({ length: 12 }, () => ABC[randomInt(ABC.length)]).join('')
+const codes = Array.from({ length: n }, raw)
+const safeNote = note.replace(/'/g, "''").slice(0, 120)
+const values = codes.map(c => `('${createHash('sha256').update(c).digest('hex')}', ${d}, '${safeNote}')`).join(',\n')
+
+const dir = mkdtempSync(join(tmpdir(), 'finance-'))
+const file = join(dir, 'codigos.sql')
+writeFileSync(file, `insert into public.activation_codes (code_hash, days, note) values\n${values};`)
+const r = spawnSync(`npx supabase db query --remote --file "${file}"`, { shell: true, stdio: 'inherit' })
+rmSync(dir, { recursive: true, force: true })
+if (r.status !== 0) {
+  console.error('\nNo se guardaron los códigos. No entregues ninguno.')
+  process.exit(1)
+}
+console.log(`\n${n} código(s) de ${d} días${note ? ` (${note})` : ''}:\n`)
+for (const c of codes) console.log('  ' + c.match(/.{4}/g).join('-'))
+console.log('\nCópialos ahora: no se pueden volver a ver.')

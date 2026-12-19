@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QuickEntry } from './QuickEntry'
@@ -67,4 +68,17 @@ test('sin soporte de voz no muestra micrófono', async () => {
   const ctx = await setupDb()
   renderWith(ctx, <QuickEntry />)
   expect(screen.queryByRole('button', { name: /dictar/i })).toBeNull()
+})
+
+test('si la frase de Inicio llega con Registrar ya abierto, no se pierde', async () => {
+  const ctx = await setupDb()
+  const Send = () => {
+    const go = useNavigate()
+    return <button type="button" onClick={() => void go('/rapido', { state: { text: 'pensión 850' } })}>enviar</button>
+  }
+  renderWith(ctx, <><Send /><QuickEntry /></>, '/rapido')
+  await screen.findByRole('heading', { name: 'Registrar' })
+  await userEvent.click(screen.getByRole('button', { name: 'enviar' }))
+  expect(await screen.findByRole('button', { name: 'Guardar' })).toBeInTheDocument()
+  expect(screen.getByDisplayValue('850.00')).toBeInTheDocument()
 })

@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react'
 import { Route } from 'react-router'
+import { LegalPage } from './Legal'
 import { Dashboard } from './screens/Dashboard'
 import { QuickEntry, type RemoteParse } from './screens/QuickEntry'
 
@@ -22,6 +23,8 @@ export const appRoutes = (remoteParse?: RemoteParse) => (
     <Route path="deudas" element={page(<Debts />)} />
     <Route path="pagos" element={page(<Bills />)} />
     <Route path="reporte" element={page(<Report />)} />
+    <Route path="privacidad" element={<LegalPage doc="privacidad" />} />
+    <Route path="terminos" element={<LegalPage doc="terminos" />} />
     <Route path="ajustes" element={page(<Settings />)} />
   </>
 )

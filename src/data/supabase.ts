@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { Access } from '../domain/access'
 import type { PushRow } from '../push/subscribe'
 import type { RemoteStore } from './sync'
 
@@ -46,7 +47,17 @@ export interface CloudClient {
   sessionEmail(): Promise<string | null>
   /** Errores: Error(message = código de Supabase Auth, p. ej. invalid_credentials). */
   signIn(email: string, password: string): Promise<void>
-  signUp(email: string, password: string): Promise<void>
+  /** 'confirm': falta escribir el código enviado al correo. */
+  signUp(email: string, password: string): Promise<'ok' | 'confirm'>
+  verifyEmail(email: string, code: string): Promise<void>
+  resendCode(email: string): Promise<void>
+  requestReset(email: string): Promise<void>
+  resetPassword(email: string, code: string, password: string): Promise<void>
+  access(): Promise<Access>
+  /** Error(message = 'invalid_code') si no existe o ya se usó. */
+  redeem(code: string): Promise<void>
+  /** Comprueba la contraseña y borra la cuenta con todos sus datos. */
+  deleteAccount(email: string, password: string): Promise<void>
   joinHousehold(localId: string): Promise<string>
   signOut(): Promise<void>
   savePushSubscription(row: PushRow): Promise<void>
@@ -71,8 +82,39 @@ export function supabaseCloud(sb: SupabaseClient): CloudClient {
     async signUp(email, password) {
       const { data, error } = await sb.auth.signUp({ email, password })
       authCheck(error)
-      // Sin sesión significa que el proyecto aún pide confirmar el correo.
-      if (!data.session) throw new Error('email_not_confirmed')
+      if (data.session) return 'ok'
+      // Con confirmación activa, Supabase no dice que el correo ya existe: devuelve un usuario sin identidades.
+      if (data.user?.identities?.length === 0) throw new Error('user_already_exists')
+      return 'confirm'
+    },
+    async verifyEmail(email, token) {
+      authCheck((await sb.auth.verifyOtp({ email, token, type: 'email' })).error)
+    },
+    async resendCode(email) {
+      authCheck((await sb.auth.resend({ type: 'signup', email })).error)
+    },
+    async requestReset(email) {
+      authCheck((await sb.auth.resetPasswordForEmail(email)).error)
+    },
+    async resetPassword(email, token, password) {
+      // Si la contraseña se rechazó, el código ya se usó pero la sesión sigue: se puede reintentar.
+      const { data } = await sb.auth.getSession()
+      if (data.session?.user.email !== email) authCheck((await sb.auth.verifyOtp({ email, token, type: 'recovery' })).error)
+      authCheck((await sb.auth.updateUser({ password })).error)
+      await sb.auth.signOut({ scope: 'others' })
+    },
+    async access() {
+      const { data, error } = await sb.from('households').select('trial_ends_at, paid_until').limit(1).single()
+      check(error)
+      return { trialEndsAt: data!.trial_ends_at as string, paidUntil: data!.paid_until as string | null }
+    },
+    async redeem(code) {
+      check((await sb.rpc('redeem_code', { code })).error)
+    },
+    async deleteAccount(email, password) {
+      authCheck((await sb.auth.signInWithPassword({ email, password })).error)
+      check((await sb.rpc('delete_my_account')).error)
+      await sb.auth.signOut({ scope: 'local' })
     },
     async joinHousehold(localId) {
       const { data, error } = await sb.rpc('join_or_create_household', { local_id: localId })
@@ -80,7 +122,8 @@ export function supabaseCloud(sb: SupabaseClient): CloudClient {
       return data as string
     },
     async signOut() {
-      check((await sb.auth.signOut()).error)
+      // Solo este equipo: los demás siguen con su sesión.
+      check((await sb.auth.signOut({ scope: 'local' })).error)
     },
     async savePushSubscription(row) {
       const { data } = await sb.auth.getUser()

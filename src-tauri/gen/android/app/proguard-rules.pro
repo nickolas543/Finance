@@ -24,3 +24,7 @@
 -keepclassmembers class pe.finanzasclaras.app.PrintBridge {
   @android.webkit.JavascriptInterface <methods>;
 }
+
+-keepclassmembers class pe.finanzasclaras.app.FileBridge {
+  @android.webkit.JavascriptInterface <methods>;
+}

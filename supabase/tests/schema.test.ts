@@ -18,12 +18,15 @@ beforeAll(async () => {
     create table auth.users (id uuid primary key);
     create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+    create role anon;
     create role authenticated;
-    grant usage on schema public, auth to authenticated;
+    grant usage on schema public, auth to authenticated, anon;
     insert into auth.users values ('${U1}'), ('${U2}');
   `)
   await db.exec(sql('./0001_init.sql'))
-  await db.exec(`grant all on all tables in schema public to authenticated;`)
+  // Igual que Supabase: los permisos por defecto existen antes de cada migración.
+  await db.exec(`alter default privileges in schema public grant all on tables to authenticated, anon; grant all on all tables in schema public to authenticated, anon;`)
+  await db.exec(sql('./0003_accounts.sql'))
 }, 60_000)
 
 afterAll(() => db.close())
@@ -108,4 +111,45 @@ test('las suscripciones push son de cada usuario y de su hogar', async () => {
   await as(U2, async () => {
     expect((await db.query('select endpoint from push_subscriptions')).rows).toHaveLength(0)
   })
+})
+
+const movement = (id: string, h: string) =>
+  db.query(
+    `insert into movements (id, household_id, created_at, updated_at, kind, amount_cents, date, category_id, account_id, source)
+     values ($1, $2, now(), now(), 'expense', 100, '2026-12-01', $1, $1, 'quick')`, [id, h])
+const count = async (t: string) => Number((await db.query<{ n: number }>(`select count(*)::int as n from ${t}`)).rows[0].n)
+const id = (n: number) => `d0000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+
+test('al vencer la prueba se puede leer pero no escribir; un código la reactiva una sola vez', async () => {
+  await as(U1, () => movement(id(1), H1))
+  await db.exec(`update households set trial_ends_at = now() - interval '1 day', paid_until = null;
+    insert into activation_codes (code_hash, days) values (hash_code('ABCD-EFGH-JKLM'), 30);`)
+  await as(U1, async () => {
+    expect(await count('movements')).toBe(1)
+    await expect(movement(id(2), H1)).rejects.toThrow(/row-level security/)
+    await expect(db.query("select redeem_code('NO-EXISTE')")).rejects.toThrow(/invalid_code/)
+    await db.query("select redeem_code(' abcd efgh jklm ')")
+    await movement(id(2), H1)
+  })
+  await as(U2, async () => {
+    await expect(db.query("select redeem_code('ABCD-EFGH-JKLM')")).rejects.toThrow(/invalid_code/)
+  })
+})
+
+test('nadie puede ver los códigos ni alargar su propio plan', async () => {
+  await as(U2, async () => {
+    await expect(db.query('select * from activation_codes')).rejects.toThrow(/permission denied/)
+    await db.query("update households set paid_until = '2099-01-01'")
+    expect((await db.query('select paid_until from households')).rows).toEqual([{ paid_until: null }])
+  })
+})
+
+test('eliminar la cuenta borra solo lo propio', async () => {
+  await db.exec("update households set paid_until = now() + interval '1 day'")
+  await as(U2, () => movement(id(3), H2))
+  await as(U1, () => db.query('select delete_my_account()'))
+  expect((await db.query('select id from auth.users')).rows).toEqual([{ id: U2 }])
+  expect((await db.query('select id from households')).rows).toEqual([{ id: H2 }])
+  expect((await db.query('select household_id from movements')).rows).toEqual([{ household_id: H2 }])
+  expect((await db.query('select household_id from categories')).rows).toEqual([])
 })

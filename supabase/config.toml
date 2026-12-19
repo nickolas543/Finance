@@ -2,14 +2,34 @@
 [functions.send-reminders]
 verify_jwt = false
 
+# Para enviar esta configuración usa: npm run correo:activar (pide la clave de Gmail).
 [auth]
 additional_redirect_urls = []
+minimum_password_length = 8
 site_url = "http://localhost:3000"
 
 [auth.email]
-enable_confirmations = false
+enable_confirmations = true
 max_frequency = "1m0s"
 otp_length = 6
+otp_expiry = 900
+
+[auth.email.smtp]
+enabled = true
+host = "smtp.gmail.com"
+port = 465
+user = "financee0611@gmail.com"
+pass = "env(GMAIL_APP_PASSWORD)"
+admin_email = "financee0611@gmail.com"
+sender_name = "Finance"
+
+[auth.email.template.confirmation]
+subject = "{{ .Token }} es tu código para confirmar tu correo"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "{{ .Token }} es tu código para recuperar tu acceso"
+content_path = "./supabase/templates/recovery.html"
 
 [auth.sms]
 enable_confirmations = false

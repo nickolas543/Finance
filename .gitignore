@@ -28,3 +28,6 @@ playwright-report/
 
 # APK firmados
 /release
+
+# Copias de seguridad con datos de clientes
+/respaldos

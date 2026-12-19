@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router'
 import { Icon, Mark, type IconName } from './components/Icon'
 import { NativeReminders } from './components/NativeReminders'
+import { PlanNotice } from './components/Activation'
 import { SyncBadge } from './components/SyncBadge'
 
 type Item = { to: string; label: string; icon: IconName; primary?: boolean }
@@ -43,6 +44,7 @@ export function Layout() {
       <main className="content">
         <SyncBadge />
         <NativeReminders />
+        <PlanNotice />
         <Outlet />
       </main>
     </div>

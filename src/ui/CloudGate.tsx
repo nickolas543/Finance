@@ -1,16 +1,26 @@
-import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { guardRepo } from '../data/readOnly'
 import type { CloudClient } from '../data/supabase'
-import { adoptHousehold, createSync, dedupeCategories, type RemoteStore, type Sync } from '../data/sync'
+import { adoptHousehold, createSync, dedupeCategories, pendingCount, resetLocal, type RemoteStore, type Sync } from '../data/sync'
+import { planOf, type Access, type Plan } from '../domain/access'
+import { cancelNativeReminders } from '../notify/native'
 import { enableReminders, type ReminderResult } from '../push/subscribe'
-import { useApp } from './AppContext'
-import { Mark } from './components/Icon'
+import { AppProvider, useApp } from './AppContext'
+import { Activation } from './components/Activation'
+import { Login } from './Login'
 
 export type SyncState = 'ok' | 'syncing' | 'offline' | 'error'
 type CloudCtx = {
   state: SyncState
   email: string
+  /** null mientras no se conozca (por ejemplo, la primera vez sin internet). */
+  plan: Plan | null
   syncNow: () => void
-  signOut: () => Promise<void>
+  /** 'pending': hay registros sin subir y no se cerró la sesión. */
+  signOut: () => Promise<'ok' | 'pending'>
+  redeem: (code: string) => Promise<void>
+  deleteAccount: (password: string) => Promise<void>
   enableReminders: () => Promise<ReminderResult>
 } | null
 
@@ -19,99 +29,26 @@ const Ctx = createContext<CloudCtx>(null)
 export const useCloud = () => useContext(Ctx)
 
 const INTERVAL_MS = 60_000
+/** Espera breve para juntar varios cambios seguidos en una sola subida. */
+const UPLOAD_DELAY_MS = 1200
 
-const AUTH_ERRORS: Record<string, string> = {
-  invalid_credentials: 'Correo o contraseña incorrectos.',
-  user_already_exists: 'Ese correo ya tiene cuenta. Entra con tu contraseña.',
-  email_exists: 'Ese correo ya tiene cuenta. Entra con tu contraseña.',
-  weak_password: 'La contraseña es muy débil. Usa al menos 8 caracteres.',
-  over_request_rate_limit: 'Demasiados intentos. Espera un minuto e inténtalo otra vez.',
-  email_not_confirmed: 'Esta cuenta aún no está activada.',
-}
-const MIN_PASSWORD = 8
-
-function greeting(now = new Date()): string {
-  const h = Number(new Intl.DateTimeFormat('es-PE', { hour: 'numeric', hourCycle: 'h23', timeZone: 'America/Lima' }).format(now))
-  return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'
-}
-
-function Login({ cloud, onDone }: { cloud: CloudClient; onDone: (email: string) => void }) {
-  const [mode, setMode] = useState<'login' | 'signup'>('login')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [repeat, setRepeat] = useState('')
-  const [show, setShow] = useState(false)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const signup = mode === 'signup'
-
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    if (signup && password !== repeat) return setError('Las contraseñas no coinciden.')
-    setBusy(true)
-    setError('')
-    try {
-      const mail = email.trim().toLowerCase()
-      await (signup ? cloud.signUp(mail, password) : cloud.signIn(mail, password))
-      onDone(mail)
-    } catch (err) {
-      const code = err instanceof Error ? err.message : ''
-      setError(AUTH_ERRORS[code] ?? (navigator.onLine ? 'No se pudo entrar. Inténtalo otra vez.' : 'Sin conexión. Conéctate a internet para entrar la primera vez.'))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const switchMode = () => {
-    setMode(signup ? 'login' : 'signup')
-    setError('')
-    setRepeat('')
-  }
-  const valid = email.includes('@') && password.length >= MIN_PASSWORD && (!signup || repeat.length > 0)
-
-  return (
-    <main className="auth">
-      <p className="auth__brand"><Mark size={32} /> Finance</p>
-      <div className="auth__card">
-        <h1 className="auth__hello">{signup ? 'Bienvenido' : greeting()}</h1>
-        <p className="auth__lead">
-          {signup
-            ? 'Crea tu cuenta una sola vez. Así tus datos quedan respaldados y se ven igual en el celular y en la PC.'
-            : 'Entra con tu correo y contraseña. Solo se pide la primera vez en cada equipo.'}
-        </p>
-        <form onSubmit={submit}>
-          <label className="field"><span>Tu correo</span><input className="input" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required /></label>
-          <label className="field">
-            <span>Contraseña</span>
-            <input className="input" type={show ? 'text' : 'password'} autoComplete={signup ? 'new-password' : 'current-password'} minLength={MIN_PASSWORD} value={password} onChange={e => setPassword(e.target.value)} required />
-          </label>
-          {signup && (
-            <label className="field">
-              <span>Repite la contraseña</span>
-              <input className="input" type={show ? 'text' : 'password'} autoComplete="new-password" value={repeat} onChange={e => setRepeat(e.target.value)} required />
-            </label>
-          )}
-          <label className="check"><input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} /> Mostrar contraseña</label>
-          {signup && <p className="auth__note">Mínimo {MIN_PASSWORD} caracteres. Guárdala bien: la usarás para entrar en otros equipos.</p>}
-          <button type="submit" className="btn btn--primary btn--block" disabled={busy || !valid}>{busy ? 'Un momento…' : signup ? 'Crear cuenta' : 'Entrar'}</button>
-          <button type="button" className="btn btn--ghost btn--block" style={{ marginTop: '0.6rem' }} onClick={switchMode}>
-            {signup ? 'Ya tengo cuenta' : 'Crear una cuenta nueva'}
-          </button>
-        </form>
-        <p className="pin__error" role="alert">{error}</p>
-      </div>
-    </main>
-  )
-}
+const expired = (a: Access | null) => a !== null && planOf(a).kind === 'expired'
 
 type Props = { cloud: CloudClient | null; store: RemoteStore | null; children: ReactNode }
 
 export function CloudGate({ cloud, store, children }: Props) {
-  const { db, repo } = useApp()
+  const app = useApp()
+  const { db, repo } = app
   const [email, setEmail] = useState<string | null | undefined>(undefined)
   const [ready, setReady] = useState(false)
   const [state, setState] = useState<SyncState>('syncing')
+  const [plan, setPlan] = useState<Plan | null>(null)
+  const [blocked, setBlocked] = useState(false)
   const sync = useRef<Sync | null>(null)
+  const runRef = useRef<() => Promise<void>>(async () => {})
+  const access = useRef<Access | null>(null)
+  const pending = useLiveQuery(() => pendingCount(db), [db]) ?? 0
+  const guarded = useMemo(() => ({ ...app, repo: guardRepo(repo, () => expired(access.current), () => setBlocked(true)) }), [app, repo])
 
   useEffect(() => {
     if (cloud) void cloud.sessionEmail().then(setEmail)
@@ -120,31 +57,48 @@ export function CloudGate({ cloud, store, children }: Props) {
   useEffect(() => {
     if (!cloud || !store || !email) return
     let stop = false
-    const s = createSync(db, store)
+    const s = createSync(db, store, () => !expired(access.current))
     sync.current = s
+
+    const applyAccess = (a: Access) => {
+      access.current = a
+      setPlan(planOf(a))
+    }
+    const loadAccess = async () => {
+      const a = await cloud.access()
+      if (stop) return
+      await db.meta.put({ key: 'access', value: a })
+      applyAccess(a)
+    }
 
     const run = async () => {
       if (!navigator.onLine) return setState('offline')
       setState('syncing')
       try {
+        await loadAccess()
         await s.syncOnce()
         if (!stop) setState('ok')
       } catch {
         if (!stop) setState(navigator.onLine ? 'error' : 'offline')
       }
     }
+    runRef.current = run
 
     void (async () => {
+      // Último plan conocido, para cuando no hay internet.
+      const saved = (await db.meta.get('access'))?.value as Access | undefined
+      if (saved && !stop) applyAccess(saved)
       try {
         const localId = (await db.meta.get('householdId'))?.value as string
         const hid = await cloud.joinHousehold(localId)
         await adoptHousehold(db, hid)
+        await loadAccess()
         await s.syncOnce()
         if ((await db.categories.count()) === 0) {
           await repo.ensureSeed(hid)
           await s.syncOnce()
         }
-        if ((await dedupeCategories(repo)) > 0) await s.syncOnce()
+        if (!expired(access.current) && (await dedupeCategories(repo)) > 0) await s.syncOnce()
         setState('ok')
       } catch {
         setState(navigator.onLine ? 'error' : 'offline')
@@ -154,26 +108,65 @@ export function CloudGate({ cloud, store, children }: Props) {
 
     const timer = setInterval(() => void run(), INTERVAL_MS)
     const onOnline = () => void run()
+    // Al volver a la app se ponen al día los datos anotados en otros equipos.
+    const onShow = () => {
+      if (document.visibilityState === 'visible') void run()
+    }
     window.addEventListener('online', onOnline)
+    document.addEventListener('visibilitychange', onShow)
     return () => {
       stop = true
       clearInterval(timer)
       window.removeEventListener('online', onOnline)
+      document.removeEventListener('visibilitychange', onShow)
     }
   }, [cloud, store, email, db, repo])
+
+  // Cada registro se sube apenas se guarda, sin esperar al minuto.
+  useEffect(() => {
+    if (!ready || pending === 0) return
+    const t = setTimeout(() => void runRef.current(), UPLOAD_DELAY_MS)
+    return () => clearTimeout(t)
+  }, [ready, pending])
 
   if (!cloud || !store) return <>{children}</>
   if (email === undefined) return <p className="loading">Cargando…</p>
   if (email === null) return <Login cloud={cloud} onDone={setEmail} />
   if (!ready) return <p className="loading">Preparando tus datos…</p>
 
+  /** Vacía el equipo para que la próxima persona que entre no vea nada de esta cuenta. */
+  const leave = async () => {
+    await cancelNativeReminders().catch(() => {})
+    await resetLocal(db)
+    access.current = null
+    setPlan(null)
+    setBlocked(false)
+    setReady(false)
+    setEmail(null)
+  }
+
   const value: CloudCtx = {
     state,
     email,
-    syncNow: () => void sync.current?.syncOnce().then(() => setState('ok'), () => setState(navigator.onLine ? 'error' : 'offline')),
+    plan,
+    syncNow: () => void runRef.current(),
     signOut: async () => {
+      if ((await pendingCount(db)) > 0 && !expired(access.current)) {
+        await sync.current?.syncOnce().catch(() => {})
+        if ((await pendingCount(db)) > 0) return 'pending'
+      }
       await cloud.signOut()
-      setEmail(null)
+      await leave()
+      return 'ok'
+    },
+    redeem: async code => {
+      await cloud.redeem(code)
+      setBlocked(false)
+      await runRef.current()
+    },
+    deleteAccount: async password => {
+      await cloud.deleteAccount(email, password)
+      await leave()
     },
     enableReminders: async () =>
       enableReminders({
@@ -182,5 +175,10 @@ export function CloudGate({ cloud, store, children }: Props) {
         vapidKey: import.meta.env.VITE_VAPID_PUBLIC_KEY ?? '',
       }),
   }
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+  return (
+    <Ctx.Provider value={value}>
+      <AppProvider value={guarded}>{children}</AppProvider>
+      {blocked && <Activation onClose={() => setBlocked(false)} />}
+    </Ctx.Provider>
+  )
 }

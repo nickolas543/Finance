@@ -1,15 +1,22 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CloudGate } from './CloudGate'
+import { useApp } from './AppContext'
+import { Settings } from './screens/Settings'
 import { renderWith, setupDb } from '../test/render'
 import type { CloudClient } from '../data/supabase'
 import type { RemoteStore } from '../data/sync'
 
-function fakeCloud(email: string | null = null): CloudClient & { accounts: Map<string, string> } {
+const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString()
+
+function fakeCloud(email: string | null = null): CloudClient & { accounts: Map<string, string>; confirm: boolean; trialEndsAt: string } {
   let session = email
   const accounts = new Map<string, string>([['papa@example.com', 'clave-segura']])
+  const unverified = new Set<string>()
   const c = {
     accounts,
+    confirm: false,
+    trialEndsAt: inDays(30),
     sessionEmail: async () => session,
     signIn: async (e: string, p: string) => {
       if (accounts.get(e) !== p) throw new Error('invalid_credentials')
@@ -18,7 +25,34 @@ function fakeCloud(email: string | null = null): CloudClient & { accounts: Map<s
     signUp: async (e: string, p: string) => {
       if (accounts.has(e)) throw new Error('user_already_exists')
       accounts.set(e, p)
+      if (c.confirm) {
+        unverified.add(e)
+        return 'confirm' as const
+      }
       session = e
+      return 'ok' as const
+    },
+    verifyEmail: async (e: string, code: string) => {
+      if (code !== '123456') throw new Error('otp_expired')
+      unverified.delete(e)
+      session = e
+    },
+    resendCode: async () => {},
+    requestReset: async () => {},
+    resetPassword: async (e: string, code: string, p: string) => {
+      if (code !== '123456') throw new Error('otp_expired')
+      accounts.set(e, p)
+      session = e
+    },
+    access: async () => ({ trialEndsAt: c.trialEndsAt, paidUntil: null }),
+    redeem: async (code: string) => {
+      if (code !== 'ABCD-EFGH-JKLM') throw new Error('invalid_code')
+      c.trialEndsAt = inDays(30)
+    },
+    deleteAccount: async (e: string, p: string) => {
+      if (accounts.get(e) !== p) throw new Error('invalid_credentials')
+      accounts.delete(e)
+      session = null
     },
     joinHousehold: async (localId: string) => localId,
     signOut: async () => { session = null },
@@ -59,6 +93,8 @@ test('crea cuenta nueva y exige repetir la contraseña igual', async () => {
   await userEvent.clear(screen.getByLabelText('Contraseña'))
   await userEvent.type(screen.getByLabelText('Contraseña'), 'nueva-clave-1')
   await userEvent.type(screen.getByLabelText('Repite la contraseña'), 'otra-cosa-22')
+  expect(screen.getByRole('button', { name: 'Crear cuenta' })).toBeDisabled()
+  await userEvent.click(screen.getByLabelText(/Acepto los términos/))
   await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
   expect(await screen.findByText('Las contraseñas no coinciden.')).toBeInTheDocument()
   await userEvent.clear(screen.getByLabelText('Repite la contraseña'))
@@ -75,6 +111,7 @@ test('si el correo ya tiene cuenta lo dice', async () => {
   await userEvent.type(screen.getByLabelText('Tu correo'), 'papa@example.com')
   await userEvent.type(screen.getByLabelText('Contraseña'), 'otra-clave-1')
   await userEvent.type(screen.getByLabelText('Repite la contraseña'), 'otra-clave-1')
+  await userEvent.click(screen.getByLabelText(/Acepto los términos/))
   await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
   expect(await screen.findByText(/ya tiene cuenta/)).toBeInTheDocument()
 })
@@ -90,4 +127,82 @@ test('con sesión adopta el hogar remoto y sincroniza', async () => {
   expect(pulls).toContain('categories:remote-house')
   // El hogar remoto estaba vacío: se siembran categorías nuevas con ese hogar.
   await waitFor(async () => expect(await ctx.db.categories.count()).toBe(12))
+})
+
+test('con confirmación activa pide el código del correo', async () => {
+  const ctx = await setupDb()
+  const cloud = Object.assign(fakeCloud(), { confirm: true })
+  renderWith(ctx, <CloudGate cloud={cloud} store={emptyStore}><p>app</p></CloudGate>)
+  await userEvent.click(await screen.findByRole('button', { name: 'Crear una cuenta nueva' }))
+  await userEvent.type(screen.getByLabelText('Tu correo'), 'mama@example.com')
+  await userEvent.type(screen.getByLabelText('Contraseña'), 'nueva-clave-1')
+  await userEvent.type(screen.getByLabelText('Repite la contraseña'), 'nueva-clave-1')
+  await userEvent.click(screen.getByLabelText(/Acepto los términos/))
+  await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+  await userEvent.type(await screen.findByLabelText('Código de 6 números'), '000000')
+  await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
+  expect(await screen.findByText(/El código no es correcto/)).toBeInTheDocument()
+  await userEvent.clear(screen.getByLabelText('Código de 6 números'))
+  await userEvent.type(screen.getByLabelText('Código de 6 números'), '123456')
+  await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
+  expect(await screen.findByText('app')).toBeInTheDocument()
+})
+
+test('recupera la contraseña con un código', async () => {
+  const ctx = await setupDb()
+  const cloud = fakeCloud()
+  renderWith(ctx, <CloudGate cloud={cloud} store={emptyStore}><p>app</p></CloudGate>)
+  await userEvent.click(await screen.findByRole('button', { name: 'Olvidé mi contraseña' }))
+  await userEvent.type(screen.getByLabelText('Tu correo'), 'papa@example.com')
+  await userEvent.click(screen.getByRole('button', { name: 'Enviar código' }))
+  await userEvent.type(await screen.findByLabelText('Código de 6 números'), '123456')
+  await userEvent.type(screen.getByLabelText('Contraseña nueva'), 'clave-nueva-9')
+  await userEvent.type(screen.getByLabelText('Repite la contraseña'), 'clave-nueva-9')
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar y entrar' }))
+  expect(await screen.findByText('app')).toBeInTheDocument()
+  expect(cloud.accounts.get('papa@example.com')).toBe('clave-nueva-9')
+})
+
+function AddBill() {
+  const { repo } = useApp()
+  return <button type="button" onClick={() => void repo.put('bills', { concept: 'Luz' } as never)}>agregar</button>
+}
+
+test('plan vencido: no guarda, ofrece activar y el código lo reactiva', async () => {
+  const ctx = await setupDb()
+  const cloud = Object.assign(fakeCloud('papa@example.com'), { trialEndsAt: inDays(-1) })
+  renderWith(ctx, <CloudGate cloud={cloud} store={emptyStore}><AddBill /></CloudGate>)
+  await userEvent.click(await screen.findByRole('button', { name: 'agregar' }))
+  expect(await screen.findByRole('dialog', { name: 'Activa tu plan' })).toBeInTheDocument()
+  expect(await ctx.db.bills.count()).toBe(0)
+  await userEvent.type(screen.getByLabelText('Código de activación'), 'abcd-efgh-jklm')
+  await userEvent.click(screen.getByRole('button', { name: 'Activar' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  await waitFor(async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'agregar' }))
+    expect(await ctx.db.bills.count()).toBeGreaterThan(0)
+  })
+})
+
+test('cerrar sesión sin internet avisa y no borra lo pendiente; eliminar cuenta vacía el equipo', async () => {
+  const ctx = await setupDb()
+  const cloud = fakeCloud('papa@example.com')
+  let fail = false
+  const store: RemoteStore = { upsert: async () => { if (fail) throw new Error('sin red') }, pullSince: async () => [] }
+  renderWith(ctx, <CloudGate cloud={cloud} store={store}><Settings /></CloudGate>)
+  const out = await screen.findByRole('button', { name: 'Cerrar sesión' })
+  fail = true
+  await ctx.repo.put('bills', { concept: 'Luz', remindDays: [], status: 'paid' } as never)
+  await userEvent.click(out)
+  expect(await screen.findByText(/aún no se respaldan/)).toBeInTheDocument()
+  expect(await ctx.db.bills.count()).toBe(1)
+  await userEvent.click(screen.getByRole('button', { name: 'Eliminar mi cuenta' }))
+  await userEvent.type(screen.getByLabelText(/Escribe tu contraseña/), 'mala')
+  await userEvent.click(screen.getByRole('button', { name: 'Eliminar para siempre' }))
+  expect(await screen.findByText('La contraseña no es correcta.')).toBeInTheDocument()
+  await userEvent.clear(screen.getByLabelText(/Escribe tu contraseña/))
+  await userEvent.type(screen.getByLabelText(/Escribe tu contraseña/), 'clave-segura')
+  await userEvent.click(screen.getByRole('button', { name: 'Eliminar para siempre' }))
+  expect(await screen.findByLabelText('Tu correo')).toBeInTheDocument()
+  expect(await ctx.db.bills.count()).toBe(0)
 })

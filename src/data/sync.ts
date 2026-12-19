@@ -2,6 +2,7 @@
 // cuando hay red, sube lo pendiente (dirty) y baja lo nuevo del servidor.
 // Conflictos: gana el updatedAt más reciente. Qué bajar: synced_at del servidor.
 
+import { v4 as uuid } from 'uuid'
 import { normalize } from '../domain/parser/normalize'
 import type { Base, Bill, Category, Movement } from '../domain/types'
 import { TABLES, type FinanzasDB, type Row, type TableName } from './db'
@@ -53,7 +54,8 @@ export function mergeRemote<T extends Base>(local: (T & { dirty: 0 | 1 })[], rem
 
 export type SyncResult = { pushed: number; pulled: number }
 
-export function createSync(db: FinanzasDB, remote: RemoteStore) {
+/** `canPush` en false (plan vencido): solo baja; lo pendiente espera a que se reactive. */
+export function createSync(db: FinanzasDB, remote: RemoteStore, canPush: () => boolean = () => true) {
   let running: Promise<SyncResult> | null = null
 
   async function householdId(): Promise<string> {
@@ -66,7 +68,7 @@ export function createSync(db: FinanzasDB, remote: RemoteStore) {
     const table = db.table<Row<Base>, string>(t)
 
     // 1) Subir pendientes.
-    const dirty = await table.where('dirty').equals(1).toArray()
+    const dirty = canPush() ? await table.where('dirty').equals(1).toArray() : []
     if (dirty.length) {
       await remote.upsert(remoteName(t), dirty.map(r => toRemote(r as unknown as Record<string, unknown>)))
       await db.transaction('rw', table, async () => {
@@ -119,13 +121,16 @@ export type Sync = ReturnType<typeof createSync>
 /**
  * Alinea el equipo con el hogar que devolvió el servidor.
  * - same: ya era ese hogar.
- * - replaced: el equipo no tenía datos propios; se vacía y se bajará todo.
- * - merged: tenía datos; se pasan al hogar remoto y se suben.
+ * - replaced: el equipo no tenía datos propios, o eran de otra cuenta; se vacía y se bajará todo.
+ * - merged: tenía datos anotados antes de tener cuenta; se pasan al hogar remoto y se suben.
  */
 export async function adoptHousehold(db: FinanzasDB, remoteId: string): Promise<'same' | 'replaced' | 'merged'> {
   const current = (await db.meta.get('householdId'))?.value
+  // `linked`: estos datos ya pertenecen a una cuenta; nunca deben pasar a otra.
+  const linked = (await db.meta.get('linked'))?.value === true
+  await db.meta.put({ key: 'linked', value: true })
   if (current === remoteId) return 'same'
-  const hasData = (await db.movements.count()) + (await db.debts.count()) + (await db.bills.count()) > 0
+  const hasData = !linked && (await db.movements.count()) + (await db.debts.count()) + (await db.bills.count()) > 0
   await db.transaction('rw', [...TABLES.map(t => db.table(t)), db.meta], async () => {
     for (const t of TABLES) {
       if (hasData) await db.table(t).toCollection().modify({ householdId: remoteId, dirty: 1 })
@@ -135,6 +140,21 @@ export async function adoptHousehold(db: FinanzasDB, remoteId: string): Promise<
     await db.meta.put({ key: 'householdId', value: remoteId })
   })
   return hasData ? 'merged' : 'replaced'
+}
+
+/** Registros que aún no llegaron a la nube. */
+export async function pendingCount(db: FinanzasDB): Promise<number> {
+  const counts = await Promise.all(TABLES.map(t => db.table(t).where('dirty').equals(1).count()))
+  return counts.reduce((a, b) => a + b, 0)
+}
+
+/** Deja el equipo como recién instalado (al cerrar sesión o eliminar la cuenta). */
+export async function resetLocal(db: FinanzasDB): Promise<void> {
+  await db.transaction('rw', [...TABLES.map(t => db.table(t)), db.meta], async () => {
+    for (const t of TABLES) await db.table(t).clear()
+    await db.meta.clear()
+    await db.meta.put({ key: 'householdId', value: uuid() })
+  })
 }
 
 /** Une categorías repetidas (mismo nombre y tipo), p. ej. tras juntar dos equipos. */

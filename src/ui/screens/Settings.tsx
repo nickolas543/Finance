@@ -8,6 +8,12 @@ import { useApp, useRows } from '../AppContext'
 import { DEFAULT_REMIND_DAYS } from './Bills'
 import { useCloud } from '../CloudGate'
 import { inTauri } from '../../notify/native'
+import { Link } from 'react-router'
+import { exportCsv } from '../../data/exportCsv'
+import { ActivationForm } from '../components/Activation'
+import { AUTH_ERRORS } from '../Login'
+import { CONTACT_EMAIL } from '../Legal'
+import { saveTextFile } from '../saveFile'
 
 const COLORS = ['#1f4fb5', '#12857a', '#7451d9', '#2f9bd6', '#e0703a', '#c98a12', '#d04a5e', '#3d9a5b', '#b4528f', '#5b6b85']
 const REMIND_OPTIONS: [number, string][] = [[7, '7 días antes'], [3, '3 días antes'], [1, '1 día antes'], [0, 'El mismo día']]
@@ -136,13 +142,83 @@ export function Settings() {
       <Categories />
       <Reminders />
       <PinChange />
+      <PlanCard />
       <Account />
+      <MyData />
     </section>
+  )
+}
+
+function PlanCard() {
+  const plan = useCloud()?.plan
+  if (!plan) return null
+  const date = plan.until.split('-').reverse().join('/')
+  const text = {
+    free: 'Cuenta de cortesía, sin vencimiento.',
+    trial: `Prueba gratis hasta el ${date} (${plan.daysLeft === 1 ? 'queda 1 día' : `quedan ${plan.daysLeft} días`}).`,
+    paid: `Plan activo hasta el ${date}.`,
+    expired: `Tu plan terminó el ${date}. Puedes ver, imprimir y descargar tus datos, pero no agregar nuevos.`,
+  }[plan.kind]
+  return (
+    <div className="card">
+      <h2>Tu plan</h2>
+      <p>{text}</p>
+      {plan.kind !== 'free' && <ActivationForm />}
+    </div>
+  )
+}
+
+function MyData() {
+  const { repo, today } = useApp()
+  const cloud = useCloud()
+  const [asking, setAsking] = useState(false)
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function remove(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await cloud!.deleteAccount(password)
+    } catch (err) {
+      const code = err instanceof Error ? err.message : ''
+      setError(code === 'invalid_credentials' ? 'La contraseña no es correcta.' : (AUTH_ERRORS[code] ?? 'No se pudo eliminar. Revisa tu conexión e inténtalo otra vez.'))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="card">
+      <h2>Tus datos</h2>
+      <div className="actions">
+        <button type="button" className="btn" onClick={() => void exportCsv(repo).then(csv => saveTextFile(`finance-${today()}.csv`, 'text/csv', csv))}>Descargar mis datos</button>
+        {cloud && !asking && <button type="button" className="btn btn--danger" onClick={() => setAsking(true)}>Eliminar mi cuenta</button>}
+      </div>
+      {asking && (
+        <form onSubmit={remove} className="danger-zone">
+          <p><b>Esto no se puede deshacer.</b> Se borrarán tu cuenta y todos tus registros, en la nube y en este equipo. Si quieres conservarlos, descárgalos antes.</p>
+          <label className="field"><span>Escribe tu contraseña para confirmar</span><input className="input" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} autoFocus /></label>
+          <p role="alert" className="neg">{error}</p>
+          <div className="actions">
+            <button type="submit" className="btn btn--danger" disabled={busy || !password}>{busy ? 'Eliminando…' : 'Eliminar para siempre'}</button>
+            <button type="button" className="btn" onClick={() => { setAsking(false); setPassword(''); setError('') }}>Cancelar</button>
+          </div>
+        </form>
+      )}
+      <p className="muted" style={{ marginBottom: 0 }}><Link to="/privacidad">Política de privacidad</Link> · <Link to="/terminos">Términos de uso</Link> · Ayuda: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p>
+    </div>
   )
 }
 
 function Account() {
   const cloud = useCloud()
+  const [msg, setMsg] = useState('')
+  const leave = async () => {
+    setMsg('')
+    if ((await cloud!.signOut()) === 'pending') setMsg('Hay registros que aún no se respaldan. Conéctate a internet e inténtalo otra vez para no perderlos.')
+  }
   if (!cloud) {
     return (
       <div className="card">
@@ -154,11 +230,13 @@ function Account() {
   return (
     <div className="card">
       <h2>Cuenta y respaldo</h2>
-      <p>Conectado como <b>{cloud.email}</b>. Los datos se respaldan solos cada minuto cuando hay internet.</p>
+      <p>Conectado como <b>{cloud.email}</b>. Tus datos se respaldan solos cuando hay internet.</p>
       <div className="actions">
         <button type="button" className="btn" onClick={cloud.syncNow}>Sincronizar ahora</button>
-        <button type="button" className="btn btn--danger" onClick={() => void cloud.signOut()}>Cerrar sesión</button>
+        <button type="button" className="btn" onClick={() => void leave()}>Cerrar sesión</button>
       </div>
+      <p className="muted">Al cerrar sesión, los datos se quitan de este equipo. Siguen en tu cuenta.</p>
+      {msg && <p role="alert" className="neg">{msg}</p>}
       <PushReminders enable={cloud.enableReminders} />
     </div>
   )

@@ -14,7 +14,10 @@
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build",
     "tauri": "tauri",
-    "android:build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/android-build.ps1"
+    "android:build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/android-build.ps1",
+    "codigos": "node scripts/codigos.mjs",
+    "respaldo": "node scripts/respaldo.mjs",
+    "correo:activar": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/activar-correo.ps1"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

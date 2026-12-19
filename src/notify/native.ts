@@ -17,6 +17,15 @@ function readShown(): string[] {
   }
 }
 
+/** Quita los avisos programados (al cerrar sesión, para que no lleguen los de otra cuenta). */
+export async function cancelNativeReminders(): Promise<void> {
+  localStorage.removeItem(SHOWN)
+  if (!inTauri() || !onPhone()) return
+  const n = await import('@tauri-apps/plugin-notification')
+  const ids = (await n.pending()).map(p => p.id)
+  if (ids.length) await n.cancel(ids)
+}
+
 /**
  * PC: avisa al abrir la app y cada hora mientras siga abierta.
  * Celular: además deja programados los avisos de los próximos 60 días a las 8:00,
