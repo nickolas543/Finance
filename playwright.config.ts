@@ -5,7 +5,7 @@ import { defineConfig, devices } from '@playwright/test'
 export default defineConfig({
   testDir: 'e2e',
   timeout: 60_000,
-  use: { locale: 'es-PE', timezoneId: 'America/Lima' },
+  use: { locale: 'es-PE', timezoneId: 'America/Lima', contextOptions: { reducedMotion: 'reduce' } }, // sin la presentación del logo
   projects: [
     { name: 'dev', testMatch: /report\.spec\.ts/, use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:5182' } },
     { name: 'prod', testMatch: /(offline|quick-entry)\.spec\.ts/, use: { ...devices['Pixel 7'], baseURL: 'http://localhost:4180' } },
