@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { introOn } from './introSetting'
 
 const SEEN = 'intro'
 /** Si el video no arranca en este tiempo, se entra directo a la app. */
 const START_LIMIT_MS = 1500
 const FADE_MS = 350
 
-const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 const portrait = () => window.innerHeight >= window.innerWidth
 
 /**
@@ -13,7 +13,7 @@ const portrait = () => window.innerHeight >= window.innerWidth
  * Se salta con un toque y nunca impide entrar: si algo falla, desaparece.
  */
 export function Intro() {
-  const [phase, setPhase] = useState<'on' | 'leaving' | 'off'>(() => (sessionStorage.getItem(SEEN) || calm() ? 'off' : 'on'))
+  const [phase, setPhase] = useState<'on' | 'leaving' | 'off'>(() => (sessionStorage.getItem(SEEN) || !introOn() ? 'off' : 'on'))
   const video = useRef<HTMLVideoElement>(null)
   const leave = useCallback(() => setPhase(p => (p === 'on' ? 'leaving' : p)), [])
 

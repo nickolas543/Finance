@@ -8,6 +8,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: null, // se registra en main.tsx, solo en la web
       includeAssets: ['favicon-64.png', 'img/logo-f.png', 'icons/apple-touch-icon.png'],
       manifest: {
         name: 'Finance',

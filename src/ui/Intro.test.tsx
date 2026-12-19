@@ -1,11 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Intro } from './Intro'
+import { setIntro } from './introSetting'
 
 const overlay = () => screen.queryByRole('button', { name: 'Saltar presentación' })
 
 beforeEach(() => {
   sessionStorage.clear()
+  localStorage.clear()
   vi.stubGlobal('fetch', async () => new Response('video'))
   URL.createObjectURL = () => 'blob:x'
   URL.revokeObjectURL = () => {}
@@ -45,8 +47,13 @@ test('si el video falla o no arranca, deja entrar a la app', async () => {
   await waitFor(() => expect(overlay()).toBeNull(), { timeout: 3000 })
 })
 
-test('respeta a quien pidió menos animaciones', () => {
+test('se ve aunque el sistema tenga las animaciones apagadas, y se apaga desde Ajustes', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true }))
+  const first = render(<Intro />)
+  expect(overlay()).not.toBeNull()
+  first.unmount()
+  sessionStorage.clear()
+  setIntro(false)
   render(<Intro />)
   expect(overlay()).toBeNull()
 })

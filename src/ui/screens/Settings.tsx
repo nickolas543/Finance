@@ -14,6 +14,7 @@ import { exportCsv } from '../../data/exportCsv'
 import { ActivationForm } from '../components/Activation'
 import { AUTH_ERRORS } from '../Login'
 import { CONTACT_EMAIL } from '../Legal'
+import { introOn, setIntro } from '../introSetting'
 import { saveTextFile } from '../saveFile'
 
 const COLORS = ['#1f4fb5', '#12857a', '#7451d9', '#2f9bd6', '#e0703a', '#c98a12', '#d04a5e', '#3d9a5b', '#b4528f', '#5b6b85']
@@ -146,9 +147,23 @@ export function Settings() {
       <Categories />
       <Reminders />
       <PinChange />
+      <IntroSetting />
       <Account />
       <MyData />
     </section>
+  )
+}
+
+function IntroSetting() {
+  const [on, setOn] = useState(introOn)
+  return (
+    <div className="card">
+      <h2>Al abrir la app</h2>
+      <label className="row" style={{ minHeight: '2.6rem' }}>
+        <input type="checkbox" checked={on} onChange={e => { setIntro(e.target.checked); setOn(e.target.checked) }} style={{ width: '1.3rem', height: '1.3rem' }} />
+        Mostrar la animación del logo en este equipo
+      </label>
+    </div>
   )
 }
 
