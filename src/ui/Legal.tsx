@@ -20,7 +20,7 @@ function Privacy() {
         <li>Lo que registras: ingresos, gastos, deudas, pagos, categorías y las frases que escribes para registrarlos.</li>
         <li>Si activas los avisos en la versión web, la dirección técnica que tu navegador da para enviártelos.</li>
       </ul>
-      <p>No pedimos tu DNI ni tus cuentas o claves de banco. No las escribas en las descripciones. El PIN se queda solo en tu equipo.</p>
+      <p>No pedimos tu DNI ni tus cuentas o claves de banco. No las escribas en las descripciones. Tu PIN se guarda con tu cuenta como una huella cifrada, no como los 4 números, para que no tengas que crearlo de nuevo.</p>
       <h2>Para qué los usamos</h2>
       <p>Solo para que la app funcione: mostrarte tus cuentas, respaldarlas, verlas en tus otros equipos y avisarte de tus pagos. No vendemos tus datos ni mostramos publicidad.</p>
       <h2>Dónde están y quién interviene</h2>

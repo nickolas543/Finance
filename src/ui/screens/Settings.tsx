@@ -9,6 +9,7 @@ import { DEFAULT_REMIND_DAYS } from './Bills'
 import { useCloud } from '../CloudGate'
 import { inTauri } from '../../notify/native'
 import { Link } from 'react-router'
+import { savePin } from '../../data/pin'
 import { exportCsv } from '../../data/exportCsv'
 import { ActivationForm } from '../components/Activation'
 import { AUTH_ERRORS } from '../Login'
@@ -83,6 +84,7 @@ function Categories() {
 
 function PinChange() {
   const { db } = useApp()
+  const cloud = useCloud()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [msg, setMsg] = useState('')
@@ -92,10 +94,11 @@ function PinChange() {
     const stored = (await db.meta.get('pin'))?.value as StoredPin | undefined
     if (stored && !(await verifyPin(current, stored))) return setMsg('El PIN actual no es correcto.')
     if (!/^\d{4}$/.test(next)) return setMsg('El PIN nuevo debe tener 4 números.')
-    await db.meta.put({ key: 'pin', value: await hashPin(next) })
+    await savePin(db, await hashPin(next))
+    cloud?.syncNow()
     setCurrent('')
     setNext('')
-    setMsg('PIN cambiado.')
+    setMsg(cloud ? 'PIN cambiado. Vale para todos tus equipos.' : 'PIN cambiado.')
   }
 
   return (

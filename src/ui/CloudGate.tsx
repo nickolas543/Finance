@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { pinPending, pushPin, syncPin } from '../data/pin'
 import { guardRepo } from '../data/readOnly'
 import type { CloudClient } from '../data/supabase'
 import { adoptHousehold, createSync, dedupeCategories, pendingCount, resetLocal, type RemoteStore, type Sync } from '../data/sync'
@@ -21,6 +22,8 @@ type CloudCtx = {
   signOut: () => Promise<'ok' | 'pending'>
   redeem: (code: string) => Promise<void>
   deleteAccount: (password: string) => Promise<void>
+  /** Falla con el código de error si la contraseña no es la de la cuenta. */
+  checkPassword: (password: string) => Promise<void>
   enableReminders: () => Promise<ReminderResult>
 } | null
 
@@ -99,6 +102,7 @@ export function CloudGate({ cloud, store, children }: Props) {
       setState('syncing')
       try {
         await loadAccess()
+        await pushPin(db, cloud)
         await s.syncOnce()
         if (!stop) setState('ok')
       } catch {
@@ -111,6 +115,8 @@ export function CloudGate({ cloud, store, children }: Props) {
       // Último plan conocido, para cuando no hay internet.
       const saved = (await db.meta.get('access'))?.value as Access | undefined
       if (saved && !stop) applyAccess(saved)
+      // Se espera siempre antes de mostrar la app: si no, pediría crear un PIN que ya existe.
+      const pinReady = syncPin(db, cloud).catch(() => {})
       try {
         const localId = (await db.meta.get('householdId'))?.value as string
         const hid = await cloud.joinHousehold(localId)
@@ -122,8 +128,10 @@ export function CloudGate({ cloud, store, children }: Props) {
           await s.syncOnce()
         }
         if (!expired(access.current) && (await dedupeCategories(repo)) > 0) await s.syncOnce()
+        await pinReady
         setState('ok')
       } catch {
+        await pinReady
         if (await failed()) return
       }
       if (!stop) setReady(true)
@@ -167,6 +175,8 @@ export function CloudGate({ cloud, store, children }: Props) {
         await sync.current?.syncOnce().catch(() => {})
         if ((await pendingCount(db)) > 0) return 'pending'
       }
+      await pushPin(db, cloud).catch(() => {})
+      if (await pinPending(db)) return 'pending'
       await cloud.signOut()
       await leave()
       return 'ok'
@@ -180,6 +190,7 @@ export function CloudGate({ cloud, store, children }: Props) {
       await cloud.deleteAccount(email, password)
       await leave()
     },
+    checkPassword: password => cloud.signIn(email, password),
     enableReminders: async () =>
       enableReminders({
         save: row => cloud.savePushSubscription(row),

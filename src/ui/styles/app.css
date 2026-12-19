@@ -301,6 +301,10 @@ dialog.sheet::backdrop { background: rgb(6 20 48 / 0.5); }
 .pin__pad button:active { background: rgb(255 255 255 / 0.24); }
 .pin__pad .pin__key--erase { border-color: transparent; background: none; font-size: 1rem; font-weight: 600; }
 
+.pin__forgot { width: min(100%, 340px); }
+.pin__forgot > p:first-child { margin: 0 0 1.25rem; color: #dbe5f7; text-align: center; }
+.pin__forgot .pin__error { margin: 0.5rem 0; }
+
 /* ---------- Entrar (nube) ---------- */
 .auth {
   min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; padding: 1.5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
@@ -321,11 +325,11 @@ dialog.sheet::backdrop { background: rgb(6 20 48 / 0.5); }
 @media (min-width: 768px) { .auth { padding: 2rem 2.5rem; } .auth__card { align-self: center; } }
 .auth__hello { font: 600 2rem/1.1 var(--serif); margin: 0 0 0.35rem; color: #fff; }
 .auth__lead { margin: 0 0 1.25rem; color: #dbe5f7; font-size: 0.95rem; }
-.auth .field > span { color: #dbe5f7; }
-.auth .input { border-color: transparent; background: #fff; color: var(--ink); }
+.auth .field > span, .pin .field > span { color: #dbe5f7; }
+.auth .input, .pin .input { border-color: transparent; background: #fff; color: var(--ink); }
 .auth .check { color: #dbe5f7; }
-.auth .btn--ghost { background: transparent; color: #fff; border-color: rgb(255 255 255 / 0.35); }
-.auth .btn--ghost:hover { background: rgb(255 255 255 / 0.1); color: #fff; }
+.auth .btn--ghost, .pin .btn--ghost { background: transparent; color: #fff; border-color: rgb(255 255 255 / 0.35); }
+.auth .btn--ghost:hover, .pin .btn--ghost:hover { background: rgb(255 255 255 / 0.1); color: #fff; }
 .auth__note { color: #dbe5f7; font-size: 0.88rem; margin: 0 0 0.9rem; }
 .auth .pin__error { margin-top: 0.75rem; }
 

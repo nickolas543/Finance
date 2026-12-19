@@ -4,12 +4,13 @@ import { CloudGate, useCloud } from './CloudGate'
 import { useApp } from './AppContext'
 import { Settings } from './screens/Settings'
 import { renderWith, setupDb } from '../test/render'
+import { hashPin, type StoredPin } from '../security/pin'
 import type { CloudClient } from '../data/supabase'
 import type { RemoteStore } from '../data/sync'
 
 const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString()
 
-function fakeCloud(email: string | null = null): CloudClient & { accounts: Map<string, string>; confirm: boolean; trialEndsAt: string } {
+function fakeCloud(email: string | null = null): CloudClient & { accounts: Map<string, string>; confirm: boolean; trialEndsAt: string; stored: StoredPin | null } {
   let session = email
   const accounts = new Map<string, string>([['papa@example.com', 'clave-segura']])
   const unverified = new Set<string>()
@@ -17,6 +18,10 @@ function fakeCloud(email: string | null = null): CloudClient & { accounts: Map<s
     accounts,
     confirm: false,
     trialEndsAt: inDays(30),
+    stored: null as StoredPin | null,
+    pin: async () => c.stored,
+    knownPin: async () => c.stored,
+    savePin: async (p: StoredPin) => { c.stored = p },
     sessionEmail: async () => session,
     signIn: async (e: string, p: string) => {
       if (accounts.get(e) !== p) throw new Error('invalid_credentials')
@@ -219,6 +224,22 @@ test('si la cuenta se eliminó desde otro equipo, este también se vacía', asyn
   window.dispatchEvent(new Event('online'))
   expect(await screen.findByLabelText('Tu correo')).toBeInTheDocument()
   expect(await ctx.db.bills.count()).toBe(0)
+})
+
+test('al volver a entrar, el PIN de la cuenta ya está en el equipo', async () => {
+  const ctx = await setupDb()
+  const cloud = fakeCloud('papa@example.com')
+  const pin = await hashPin('4821')
+  await ctx.db.meta.put({ key: 'pin', value: pin }) // creado con una versión anterior, sin subir
+  renderWith(ctx, <CloudGate cloud={cloud} store={emptyStore}><Settings /></CloudGate>)
+  await userEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }))
+  await userEvent.type(await screen.findByLabelText('Tu correo'), 'papa@example.com')
+  expect(cloud.stored).toEqual(pin)
+  expect(await ctx.db.meta.get('pin')).toBeUndefined()
+  await userEvent.type(screen.getByLabelText('Contraseña'), 'clave-segura')
+  await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+  await screen.findByRole('button', { name: 'Cerrar sesión' })
+  expect((await ctx.db.meta.get('pin'))!.value).toEqual(pin)
 })
 
 test('un fallo del servidor no borra nada', async () => {

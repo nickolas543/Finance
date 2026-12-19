@@ -1,15 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { v4 as uuid } from 'uuid'
 import { FinanzasDB } from '../data/db'
+import { savePin } from '../data/pin'
 import { createRepo } from '../data/repo'
 import { createRemoteParse } from '../data/remoteParse'
 import { getSupabase, supabaseCloud, supabaseInvokeParse, supabaseStore } from '../data/supabase'
 import { todayLima } from '../domain/dates'
 import type { StoredPin } from '../security/pin'
 import { AppProvider, useApp, type AppCtx } from './AppContext'
-import { CloudGate } from './CloudGate'
+import { CloudGate, useCloud } from './CloudGate'
 import { Layout, More } from './Layout'
 import { PinGate } from './PinGate'
 import { appRoutes } from './routes'
@@ -22,10 +23,26 @@ const store = sb ? supabaseStore(sb) : null
 // Respaldo con IA solo si hay nube configurada (la función exige sesión iniciada).
 const remoteParse = sb ? createRemoteParse(supabaseInvokeParse(sb)) : undefined
 
+/** Va dentro de CloudGate: lee el PIN cuando ya llegó el de la cuenta. */
+function Locked({ children }: { children: ReactNode }) {
+  const { db } = useApp()
+  const cloud = useCloud()
+  const pin = useLiveQuery(async () => (await db.meta.get('pin')) ?? null, [db])
+  if (pin === undefined) return <p className="loading">Cargando…</p>
+  return (
+    <PinGate
+      stored={(pin?.value as StoredPin) ?? null}
+      onCreate={s => void savePin(db, s).then(() => cloud?.syncNow())}
+      recovery={cloud ? { check: cloud.checkPassword, signOut: cloud.signOut } : undefined}
+    >
+      {children}
+    </PinGate>
+  )
+}
+
 function Boot() {
   const { db, repo } = useApp()
   const [ready, setReady] = useState(false)
-  const pin = useLiveQuery(async () => (await db.meta.get('pin')) ?? null, [])
 
   useEffect(() => {
     void (async () => {
@@ -36,18 +53,18 @@ function Boot() {
     })()
   }, [db, repo])
 
-  if (!ready || pin === undefined) return <p className="loading">Cargando…</p>
+  if (!ready) return <p className="loading">Cargando…</p>
 
   return (
     <CloudGate cloud={cloud} store={store}>
-      <PinGate stored={(pin?.value as StoredPin) ?? null} onCreate={s => void db.meta.put({ key: 'pin', value: s })}>
+      <Locked>
         <Routes>
           <Route element={<Layout />}>
             {appRoutes(remoteParse)}
             <Route path="mas" element={<More />} />
           </Route>
         </Routes>
-      </PinGate>
+      </Locked>
     </CloudGate>
   )
 }

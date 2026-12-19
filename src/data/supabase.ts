@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Access } from '../domain/access'
 import type { PushRow } from '../push/subscribe'
+import type { StoredPin } from '../security/pin'
 import type { RemoteStore } from './sync'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -61,8 +62,18 @@ export interface CloudClient {
   /** Comprueba la contraseña y borra la cuenta con todos sus datos. */
   deleteAccount(email: string, password: string): Promise<void>
   joinHousehold(localId: string): Promise<string>
+  /** Huella del PIN guardada con la cuenta, consultada al servidor (falla sin internet). */
+  pin(): Promise<StoredPin | null>
+  /** La misma huella según la sesión guardada en el equipo; puede estar atrasada. */
+  knownPin(): Promise<StoredPin | null>
+  savePin(pin: StoredPin): Promise<void>
   signOut(): Promise<void>
   savePushSubscription(row: PushRow): Promise<void>
+}
+
+function pinOf(user: { user_metadata?: Record<string, unknown> } | null | undefined): StoredPin | null {
+  const p = user?.user_metadata?.pin as Partial<StoredPin> | undefined
+  return typeof p?.hash === 'string' && typeof p.salt === 'string' ? { hash: p.hash, salt: p.salt } : null
 }
 
 function authCheck(error: { code?: string; message: string } | null) {
@@ -125,6 +136,17 @@ export function supabaseCloud(sb: SupabaseClient): CloudClient {
       const { data, error } = await sb.rpc('join_or_create_household', { local_id: localId })
       check(error)
       return data as string
+    },
+    async pin() {
+      const { data, error } = await sb.auth.getUser()
+      authCheck(error)
+      return pinOf(data.user)
+    },
+    async knownPin() {
+      return pinOf((await sb.auth.getSession()).data.session?.user)
+    },
+    async savePin(pin) {
+      authCheck((await sb.auth.updateUser({ data: { pin } })).error)
     },
     async signOut() {
       // Solo este equipo: los demás siguen con su sesión.
