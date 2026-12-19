@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- La app pide esta imagen por nombre; sin esto la compilación final la elimina por parecer sin uso. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/ic_aviso" />

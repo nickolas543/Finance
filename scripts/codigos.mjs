@@ -22,6 +22,7 @@ const values = codes.map(c => `('${createHash('sha256').update(c).digest('hex')}
 const dir = mkdtempSync(join(tmpdir(), 'finance-'))
 const file = join(dir, 'codigos.sql')
 writeFileSync(file, `insert into public.activation_codes (code_hash, days, note) values\n${values};`)
+console.log('Supabase pedirá confirmar el cambio: responde y.')
 const r = spawnSync(`npx supabase db query --remote --file "${file}"`, { shell: true, stdio: 'inherit' })
 rmSync(dir, { recursive: true, force: true })
 if (r.status !== 0) {

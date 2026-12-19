@@ -31,6 +31,8 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
   const [done, setDone] = useState('')
   const [thinking, setThinking] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  const actions = useRef<HTMLDivElement>(null)
+  const confirming = draft !== null
   const location = useLocation()
   /** Navegación cuya frase ya se interpretó. */
   const handled = useRef<string | null>(null)
@@ -65,6 +67,13 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
     setText(t)
     void interpret(t)
   })
+
+  // Al confirmar se cierra el teclado del celular y se deja "Guardar" a la vista, encima del menú.
+  useEffect(() => {
+    if (!confirming) return
+    input.current?.blur()
+    actions.current?.scrollIntoView?.({ block: 'end' })
+  }, [confirming])
 
   const speech = useSpeech(t => {
     setText(t)
@@ -171,7 +180,7 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
             <span>Descripción</span>
             <input className="input" value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} />
           </label>
-          <div className="actions">
+          <div className="actions confirm__actions" ref={actions}>
             <button type="button" className="btn btn--primary grow" disabled={!draft.amountCents || !draft.categoryId} onClick={() => void save()}>
               Guardar
             </button>

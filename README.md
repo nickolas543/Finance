@@ -14,6 +14,7 @@ Lo que la separa de una hoja de Excel: se registra escribiendo o dictando una fr
 - **Pagos fijos**: pensiones, universidad, celulares y servicios, con calendario, repetición mensual y avisos.
 - **Reporte A4**: todas las estadísticas en una sola hoja, para imprimir o guardar en PDF.
 - **PIN de 4 dígitos** y datos guardados en el equipo (IndexedDB).
+- **Cuentas**: confirmación y recuperación por código, prueba de 30 días, códigos de activación, descarga de datos y eliminación de la cuenta.
 - **Nube opcional** (Supabase): respaldo y la misma información en varios equipos de la familia, entrando con correo y contraseña.
 
 ## Desarrollo
@@ -34,7 +35,7 @@ Necesitas una cuenta de [Supabase](https://supabase.com) y la [CLI de Supabase](
 
 1. Crea un proyecto en Supabase y enlázalo: `supabase link --project-ref <ref>`.
 2. Sube el esquema: `supabase db push --remote` (corre las migraciones de `supabase/migrations/`).
-3. Sube la configuración: `supabase config push`. Desactiva la confirmación por correo, porque la app entra con correo y contraseña y no envía correos (el plan gratis solo manda 2 por hora y no permite cambiar las plantillas). Si alguien olvida su contraseña, se restablece en el panel: *Authentication → Users*.
+3. Enciende los correos (confirmar cuenta y recuperar contraseña): `npm run correo:activar`. Usa el Gmail de `supabase/config.toml` y pide su contraseña de aplicación.
 4. Copia `.env.example` como `.env.local` y completa `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (*Project Settings → API*).
 
 ### Respaldo con IA (Claude Haiku)
@@ -57,6 +58,15 @@ supabase functions deploy parse-entry
    ```
 4. En el editor SQL de Supabase guarda en Vault la URL del proyecto y el mismo `CRON_SECRET` (las instrucciones están al inicio de `supabase/migrations/0002_cron.sql`). Luego corre ese archivo. Los avisos salen todos los días a las 8:00 a. m. de Lima.
 5. En la app, en **Ajustes → Avisos de pagos**, toca *Activar avisos en este equipo* en cada celular o PC. En iPhone, primero hay que agregar la app a la pantalla de inicio.
+
+## Instaladores
+
+```powershell
+npm run android:build   # release/Finance-<versión>.apk, firmado
+npm run desktop:build   # instalador de Windows
+```
+
+Para vender, cobrar y respaldar: [docs/guia-de-venta.md](docs/guia-de-venta.md).
 
 ## Publicar (Netlify)
 

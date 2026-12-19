@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { CloudGate } from './CloudGate'
+import { CloudGate, useCloud } from './CloudGate'
 import { useApp } from './AppContext'
 import { Settings } from './screens/Settings'
 import { renderWith, setupDb } from '../test/render'
@@ -44,6 +44,7 @@ function fakeCloud(email: string | null = null): CloudClient & { accounts: Map<s
       accounts.set(e, p)
       session = e
     },
+    accountGone: async () => session !== null && !accounts.has(session),
     access: async () => ({ trialEndsAt: c.trialEndsAt, paidUntil: null }),
     redeem: async (code: string) => {
       if (code !== 'ABCD-EFGH-JKLM') throw new Error('invalid_code')
@@ -206,3 +207,31 @@ test('cerrar sesión sin internet avisa y no borra lo pendiente; eliminar cuenta
   expect(await screen.findByLabelText('Tu correo')).toBeInTheDocument()
   expect(await ctx.db.bills.count()).toBe(0)
 })
+
+test('si la cuenta se eliminó desde otro equipo, este también se vacía', async () => {
+  const ctx = await setupDb()
+  const cloud = fakeCloud('papa@example.com')
+  renderWith(ctx, <CloudGate cloud={cloud} store={emptyStore}><p>app</p></CloudGate>)
+  expect(await screen.findByText('app')).toBeInTheDocument()
+  await ctx.repo.put('bills', { concept: 'Luz' } as never)
+  cloud.accounts.delete('papa@example.com')
+  cloud.access = async () => { throw new Error('PGRST116') }
+  window.dispatchEvent(new Event('online'))
+  expect(await screen.findByLabelText('Tu correo')).toBeInTheDocument()
+  expect(await ctx.db.bills.count()).toBe(0)
+})
+
+test('un fallo del servidor no borra nada', async () => {
+  const ctx = await setupDb()
+  const cloud = fakeCloud('papa@example.com')
+  renderWith(ctx, <CloudGate cloud={cloud} store={emptyStore}><SyncState /></CloudGate>)
+  await screen.findByText('ok')
+  const before = await ctx.db.categories.count()
+  cloud.access = async () => { throw new Error('500') }
+  window.dispatchEvent(new Event('online'))
+  expect(await screen.findByText('error')).toBeInTheDocument()
+  expect(await ctx.db.categories.count()).toBe(before)
+})
+function SyncState() {
+  return <p>{useCloud()?.state}</p>
+}

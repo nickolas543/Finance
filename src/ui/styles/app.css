@@ -339,6 +339,8 @@ dialog.sheet::backdrop { background: rgb(6 20 48 / 0.5); }
 .quick__send { background: var(--blue); color: #fff; }
 .quick__send:hover { background: var(--blue-press); }
 .quick__hint { font-size: 0.9rem; color: var(--muted); margin: 0.75rem 0 1.25rem; }
+/* Deja libre el alto del menú inferior al desplazar hasta los botones. */
+.confirm__actions { scroll-margin-bottom: 8.5rem; }
 .confirm__amount { font: 600 2.4rem/1.1 var(--serif); margin: 0.25rem 0 1rem; font-variant-numeric: tabular-nums lining-nums; color: var(--navy); }
 .done { display: flex; gap: 0.6rem; align-items: center; background: var(--in-soft); color: var(--in); border-radius: var(--radius-s); padding: 0.9rem 1rem; font-weight: 600; }
 

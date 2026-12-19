@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { guardRepo } from '../data/readOnly'
 import type { CloudClient } from '../data/supabase'
@@ -54,6 +54,17 @@ export function CloudGate({ cloud, store, children }: Props) {
     if (cloud) void cloud.sessionEmail().then(setEmail)
   }, [cloud])
 
+  /** Vacía el equipo para que la próxima persona que entre no vea nada de esta cuenta. */
+  const leave = useCallback(async () => {
+    await cancelNativeReminders().catch(() => {})
+    await resetLocal(db)
+    access.current = null
+    setPlan(null)
+    setBlocked(false)
+    setReady(false)
+    setEmail(null)
+  }, [db])
+
   useEffect(() => {
     if (!cloud || !store || !email) return
     let stop = false
@@ -71,6 +82,18 @@ export function CloudGate({ cloud, store, children }: Props) {
       applyAccess(a)
     }
 
+    /** Si la cuenta se eliminó desde otro equipo, también se vacía este (y devuelve true). */
+    const failed = async (): Promise<boolean> => {
+      if (stop) return false
+      if (navigator.onLine && (await cloud.accountGone().catch(() => false))) {
+        await cloud.signOut().catch(() => {})
+        await leave()
+        return true
+      }
+      if (!stop) setState(navigator.onLine ? 'error' : 'offline')
+      return false
+    }
+
     const run = async () => {
       if (!navigator.onLine) return setState('offline')
       setState('syncing')
@@ -79,7 +102,7 @@ export function CloudGate({ cloud, store, children }: Props) {
         await s.syncOnce()
         if (!stop) setState('ok')
       } catch {
-        if (!stop) setState(navigator.onLine ? 'error' : 'offline')
+        await failed()
       }
     }
     runRef.current = run
@@ -101,7 +124,7 @@ export function CloudGate({ cloud, store, children }: Props) {
         if (!expired(access.current) && (await dedupeCategories(repo)) > 0) await s.syncOnce()
         setState('ok')
       } catch {
-        setState(navigator.onLine ? 'error' : 'offline')
+        if (await failed()) return
       }
       if (!stop) setReady(true)
     })()
@@ -120,7 +143,7 @@ export function CloudGate({ cloud, store, children }: Props) {
       window.removeEventListener('online', onOnline)
       document.removeEventListener('visibilitychange', onShow)
     }
-  }, [cloud, store, email, db, repo])
+  }, [cloud, store, email, db, repo, leave])
 
   // Cada registro se sube apenas se guarda, sin esperar al minuto.
   useEffect(() => {
@@ -133,17 +156,6 @@ export function CloudGate({ cloud, store, children }: Props) {
   if (email === undefined) return <p className="loading">Cargando…</p>
   if (email === null) return <Login cloud={cloud} onDone={setEmail} />
   if (!ready) return <p className="loading">Preparando tus datos…</p>
-
-  /** Vacía el equipo para que la próxima persona que entre no vea nada de esta cuenta. */
-  const leave = async () => {
-    await cancelNativeReminders().catch(() => {})
-    await resetLocal(db)
-    access.current = null
-    setPlan(null)
-    setBlocked(false)
-    setReady(false)
-    setEmail(null)
-  }
 
   const value: CloudCtx = {
     state,

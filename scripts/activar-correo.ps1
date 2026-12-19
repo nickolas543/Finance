@@ -9,7 +9,8 @@ $plain = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServ
 if ($plain.Length -ne 16) { throw 'Debe tener 16 letras. No se cambió nada.' }
 try {
   $env:GMAIL_APP_PASSWORD = $plain
+  Write-Host 'Supabase mostrará los cambios y preguntará si los aplica: responde y.'
   npx supabase config push
   if ($LASTEXITCODE) { throw 'Supabase no aceptó el cambio.' }
-  Write-Host 'Listo. Prueba "Olvidé mi contraseña" en la app.'
+  Write-Host 'Si respondiste y, los correos ya están encendidos. Prueba "Olvidé mi contraseña" en la app.'
 } finally { Remove-Item Env:GMAIL_APP_PASSWORD; $plain = $null }

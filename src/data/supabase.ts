@@ -54,6 +54,8 @@ export interface CloudClient {
   requestReset(email: string): Promise<void>
   resetPassword(email: string, code: string, password: string): Promise<void>
   access(): Promise<Access>
+  /** true solo si el servidor confirma que la cuenta ya no existe (se eliminó desde otro equipo). */
+  accountGone(): Promise<boolean>
   /** Error(message = 'invalid_code') si no existe o ya se usó. */
   redeem(code: string): Promise<void>
   /** Comprueba la contraseña y borra la cuenta con todos sus datos. */
@@ -107,6 +109,9 @@ export function supabaseCloud(sb: SupabaseClient): CloudClient {
       const { data, error } = await sb.from('households').select('trial_ends_at, paid_until').limit(1).single()
       check(error)
       return { trialEndsAt: data!.trial_ends_at as string, paidUntil: data!.paid_until as string | null }
+    },
+    async accountGone() {
+      return (await sb.auth.getUser()).error?.code === 'user_not_found'
     },
     async redeem(code) {
       check((await sb.rpc('redeem_code', { code })).error)
