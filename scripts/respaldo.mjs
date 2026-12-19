@@ -19,7 +19,7 @@ writeFileSync(file, JSON.stringify(data))
 const db = new PGlite()
 await db.exec(`create schema auth; create table auth.users (id uuid primary key, email text, created_at timestamptz);
   create function auth.uid() returns uuid language sql as $$ select null::uuid $$; create role authenticated;`)
-for (const m of ['0001_init.sql', '0003_accounts.sql']) await db.exec(readFileSync(`supabase/migrations/${m}`, 'utf8'))
+for (const m of ['0001_init.sql', '0003_accounts.sql', '0004_budgets.sql']) await db.exec(readFileSync(`supabase/migrations/${m}`, 'utf8'))
 const saved = JSON.parse(readFileSync(file, 'utf8'))
 await db.query('insert into auth.users select * from json_populate_recordset(null::auth.users, $1::json)', [JSON.stringify(saved.users)])
 for (const t of TABLES) {

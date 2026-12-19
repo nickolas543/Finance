@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { isOverdue } from '../../domain/bills'
+import { budgetRows, leftText } from '../../domain/budget'
 import { daysBetween, monthName, periodLabel, periodOf } from '../../domain/dates'
 import type { Bill } from '../../domain/types'
 import { useApp } from '../AppContext'
+import { BudgetBar } from '../components/BudgetBar'
 import { Icon } from '../components/Icon'
 import { Money } from '../components/Money'
 import { PieChart } from '../components/PieChart'
@@ -42,6 +44,8 @@ export function Dashboard() {
   const period = periodOf(today(), 'month')
   const f = useFinance(period)
   if (!f) return <p className="loading">Cargando…</p>
+
+  const budgets = budgetRows(f.movements, f.cats, period)
 
   function record(e: FormEvent) {
     e.preventDefault()
@@ -123,6 +127,30 @@ export function Dashboard() {
             </div>
           )}
         </div>
+      </div>
+
+      <div className="card" aria-label="Presupuesto del mes">
+        <div className="card__head">
+          <h2>Presupuesto del mes</h2>
+          <Link to="/presupuesto">{budgets.length ? 'Ver todo' : 'Crear'}</Link>
+        </div>
+        {budgets.length === 0 ? (
+          <p className="list__sub">Ponle un límite a tus gastos y te avisamos antes de pasarte.</p>
+        ) : (
+          <ul className="list">
+            {budgets.slice(0, 3).map(r => (
+              <li key={r.category.id}>
+                <div className="budget">
+                  <p className="budget__foot budget__foot--top">
+                    <span className="list__title">{r.category.name}</span>
+                    <b className={`level--${r.level}`}>{leftText(r)}</b>
+                  </p>
+                  <BudgetBar usage={r} label={`Presupuesto de ${r.category.name}`} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <div className="card" aria-label="Deuda total">

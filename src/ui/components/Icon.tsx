@@ -6,6 +6,7 @@ const PATHS = {
   chart: 'M4 20h16M7 16.5V11M12 16.5V6M17 16.5v-8',
   card: 'M3.5 6.5h17v11h-17zM3.5 10h17M7 14.5h4',
   calendar: 'M4 6h16v14H4zM4 10h16M8.5 3.5v4M15.5 3.5v4M8 14h2M14 14h2M8 17h2',
+  budget: 'M4 17a8 8 0 1 1 16 0M12 17l3.8-5.2M4 20.5h16',
   print: 'M7 9V4h10v5M7 17H4.5v-8h15v8H17M7 14h10v6H7z',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
   more: 'M4 7h16M4 12h16M4 17h10',

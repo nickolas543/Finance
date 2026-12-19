@@ -27,6 +27,7 @@ beforeAll(async () => {
   // Igual que Supabase: los permisos por defecto existen antes de cada migración.
   await db.exec(`alter default privileges in schema public grant all on tables to authenticated, anon; grant all on all tables in schema public to authenticated, anon;`)
   await db.exec(sql('./0003_accounts.sql'))
+  await db.exec(sql('./0004_budgets.sql'))
 }, 60_000)
 
 afterAll(() => db.close())
@@ -97,6 +98,19 @@ test('synced_at lo pone el servidor y avanza en cada cambio', async () => {
     await db.query(`update categories set name = 'Salud y farmacia' where id = $1`, [c])
     const second = (await db.query<{ s: Date }>('select synced_at as s from categories where id = $1', [c])).rows[0].s
     expect(second.getTime()).toBeGreaterThan(first.getTime())
+  })
+})
+
+test('el presupuesto se guarda, se quita y no admite montos inválidos', async () => {
+  const c = 'c4444444-4444-4444-8444-444444444444'
+  const set = (cents: number | null) => db.query<{ b: number | null }>('update categories set budget_cents = $2 where id = $1 returning budget_cents::int as b', [c, cents])
+  await as(U1, async () => {
+    await category(c, H1)
+    expect((await set(60000)).rows[0].b).toBe(60000)
+    await category(c, H1) // una versión anterior de la app guarda la categoría sin enviar el límite
+    expect((await db.query<{ b: number }>('select budget_cents::int as b from categories where id = $1', [c])).rows[0].b).toBe(60000)
+    expect((await set(null)).rows[0].b).toBeNull()
+    await expect(set(0)).rejects.toThrow(/check constraint/)
   })
 })
 

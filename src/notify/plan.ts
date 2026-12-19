@@ -1,4 +1,5 @@
 import { remindersFor } from '../domain/bills'
+import { leftText, type BudgetRow } from '../domain/budget'
 import { addDays } from '../domain/dates'
 import type { ISODate } from '../domain/dates'
 import type { Bill } from '../domain/types'
@@ -11,6 +12,23 @@ export const reminderKey = (b: Bill, daysLeft: number) => `${b.id}:${b.dueDate}:
 /** Avisos de hoy que aún no se mostraron en este equipo. */
 export function dueToday(bills: readonly Bill[], today: ISODate, shown: ReadonlySet<string>) {
   return remindersFor(bills, today).filter(r => !shown.has(reminderKey(r.bill, r.daysLeft)))
+}
+
+/**
+ * Avisos de presupuesto que aún no salieron en este equipo: uno al llegar al 80 % y otro al pasarse.
+ * La clave lleva el mes y el límite, así vuelve a avisar al mes siguiente o si se cambia el monto.
+ */
+export function budgetNotices(rows: readonly BudgetRow[], month: string, shown: ReadonlySet<string>): { keys: string[]; text: string }[] {
+  return rows
+    .filter(r => r.level !== 'ok')
+    .map(r => {
+      const key = (level: string) => `budget:${r.category.id}:${month}:${r.budgetCents}:${level}`
+      return r.level === 'over'
+        ? { last: key('over'), keys: [key('near'), key('over')], text: `${leftText(r)} en ${r.category.name}.` }
+        : { last: key('near'), keys: [key('near')], text: `Ya usaste el ${r.pct} % en ${r.category.name}. ${leftText(r)}.` }
+    })
+    .filter(n => !shown.has(n.last))
+    .map(({ keys, text }) => ({ keys, text }))
 }
 
 /** Entero estable de 31 bits para identificar una notificación programada. */

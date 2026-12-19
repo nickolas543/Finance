@@ -1,5 +1,6 @@
+import type { BudgetRow } from '../domain/budget'
 import type { Bill } from '../domain/types'
-import { cancelNativeReminders, runNativeReminders } from './native'
+import { cancelNativeReminders, runBudgetNotices, runNativeReminders } from './native'
 
 const calls: string[] = []
 let saved: { id: number; body: string; schedule: { at: { date: string } }; sourceJson: string }[] = []
@@ -54,4 +55,10 @@ test('al salir de la cuenta no queda ningún aviso', async () => {
   await cancelNativeReminders()
   await running
   expect(saved).toEqual([])
+})
+
+test('el aviso de presupuesto sale una sola vez aunque se sigan anotando gastos', async () => {
+  const row = { category: { id: 'c', name: 'Comida' }, spentCents: 51000, budgetCents: 60000, pct: 85, leftCents: 9000, level: 'near' } as BudgetRow
+  await Promise.all([runBudgetNotices([row], '2026-12'), runBudgetNotices([{ ...row, pct: 86 }], '2026-12')])
+  expect(calls).toEqual(['ahora'])
 })

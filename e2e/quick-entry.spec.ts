@@ -10,6 +10,6 @@ test('registrar un gasto toma menos de 15 segundos', async ({ page }) => {
   await page.getByRole('textbox', { name: /qué gastaste/i }).fill('pensión 850')
   await page.keyboard.press('Enter')
   await page.getByRole('button', { name: 'Guardar' }).click()
-  await expect(page.getByText(/Llevas S\/ 850.00 en Pensiones/)).toBeVisible()
+  await expect(page.getByText(/Llevas S\/\s850.00 en Pensiones/)).toBeVisible()
   expect(Date.now() - start).toBeLessThan(15_000)
 })

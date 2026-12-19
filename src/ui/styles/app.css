@@ -262,6 +262,23 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 .bar { height: 0.55rem; background: var(--ground-2); border-radius: 999px; overflow: hidden; }
 .bar > span { display: block; height: 100%; background: var(--blue); border-radius: 999px; }
+.bar--near > span { background: var(--due); }
+.bar--over > span { background: var(--out); }
+.level--ok { color: var(--in); }
+.level--near { color: var(--due); }
+.level--over { color: var(--out); }
+
+/* ---------- Presupuesto ---------- */
+.budget { flex: 1; min-width: 0; display: grid; gap: 0.45rem; }
+.budget__head { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; }
+.budget__foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.1rem 0.8rem; margin: 0; font-size: 0.9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.card > .budget__foot { margin-top: 0.5rem; }
+.budget__foot--top .list__title { color: var(--ink); font-size: 1rem; }
+.budget__total { margin: 0 0 0.7rem; font: 600 1.7rem/1.2 var(--serif); color: var(--navy); font-variant-numeric: tabular-nums lining-nums; }
+.budget__total small { font: 500 0.95rem var(--sans); color: var(--muted); }
+.budget__intro { max-width: 60ch; margin: -0.5rem 0 1.25rem; color: var(--muted); }
+.budget__form { flex: 1; min-width: 0; }
+.budget__usual { margin: 0 0 0.9rem; text-align: left; }
 
 .badge { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 0.12rem 0.55rem; border-radius: 999px; }
 .badge--danger { background: var(--out-soft); color: var(--out); }
@@ -376,6 +393,8 @@ dialog.sheet::backdrop { background: rgb(6 20 48 / 0.5); }
 .confirm__actions { scroll-margin-bottom: 8.5rem; }
 .confirm__amount { font: 600 2.4rem/1.1 var(--serif); margin: 0.25rem 0 1rem; font-variant-numeric: tabular-nums lining-nums; color: var(--navy); }
 .done { display: flex; gap: 0.6rem; align-items: center; background: var(--in-soft); color: var(--in); border-radius: var(--radius-s); padding: 0.9rem 1rem; font-weight: 600; }
+.done--near { background: var(--due-soft); color: #7a4706; }
+.done--over { background: var(--out-soft); color: var(--out); }
 
 /* ---------- Tabla de categorías ---------- */
 .cat-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }

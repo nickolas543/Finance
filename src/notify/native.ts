@@ -1,6 +1,7 @@
 import type { ISODate } from '../domain/dates'
+import type { BudgetRow } from '../domain/budget'
 import type { Bill } from '../domain/types'
-import { dueToday, reminderKey, schedulePlan, type Planned } from './plan'
+import { budgetNotices, dueToday, reminderKey, schedulePlan, type Planned } from './plan'
 
 /** La app corre dentro de Tauri (PC o Android), donde no hay web push: se usan notificaciones del sistema. */
 export const inTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
@@ -8,6 +9,7 @@ const onPhone = () => /Android|iPhone|iPad/i.test(navigator.userAgent)
 
 const SHOWN = 'finance.reminders.shown'
 const CHANNEL = 'pagos'
+const BUDGET_CHANNEL = 'presupuesto'
 /** Logo blanco que Android muestra en la barra (res/drawable-xxxhdpi/ic_aviso.png). */
 const LOOK = { channelId: CHANNEL, icon: 'ic_aviso', iconColor: '#0b2552' }
 
@@ -17,6 +19,15 @@ function readShown(): string[] {
   } catch {
     return []
   }
+}
+
+function markShown(keys: readonly string[]): void {
+  localStorage.setItem(SHOWN, JSON.stringify([...readShown(), ...keys].slice(-300)))
+}
+
+type Plugin = typeof import('@tauri-apps/plugin-notification')
+async function allowed(n: Plugin): Promise<boolean> {
+  return (await n.isPermissionGranted()) || (await n.requestPermission()) === 'granted'
 }
 
 /** Las tareas van en fila: así un cambio reciente nunca queda pisado por otro anterior que tardó más. */
@@ -61,9 +72,7 @@ export const runNativeReminders = (bills: readonly Bill[], today: ISODate, now =
 async function refresh(bills: readonly Bill[], today: ISODate, now: Date): Promise<void> {
   if (!inTauri()) return
   const n = await import('@tauri-apps/plugin-notification')
-  let granted = await n.isPermissionGranted()
-  if (!granted) granted = (await n.requestPermission()) === 'granted'
-  if (!granted) return
+  if (!(await allowed(n))) return
 
   const phone = onPhone()
   if (phone) {
@@ -74,13 +83,26 @@ async function refresh(bills: readonly Bill[], today: ISODate, now: Date): Promi
     if (now < new Date(`${today}T13:00:00Z`)) return
   }
 
-  const shown = readShown()
-  const due = dueToday(bills, today, new Set(shown))
+  const due = dueToday(bills, today, new Set(readShown()))
   if (due.length === 0) return
   n.sendNotification({
     ...(phone ? LOOK : {}),
     title: due.length === 1 ? 'Pago por vencer' : `${due.length} pagos por vencer`,
     body: due.map(r => r.text).join('\n'),
   })
-  localStorage.setItem(SHOWN, JSON.stringify([...shown, ...due.map(r => reminderKey(r.bill, r.daysLeft))].slice(-300)))
+  markShown(due.map(r => reminderKey(r.bill, r.daysLeft)))
 }
+
+/** Avisa cuando una categoría llega al 80 % de su límite o lo pasa. `month` es 'AAAA-MM'. */
+export const runBudgetNotices = (rows: readonly BudgetRow[], month: string): Promise<void> =>
+  enqueue(async () => {
+    if (!inTauri()) return
+    const notices = budgetNotices(rows, month, new Set(readShown()))
+    if (notices.length === 0) return
+    const n = await import('@tauri-apps/plugin-notification')
+    if (!(await allowed(n))) return
+    const phone = onPhone()
+    if (phone) await n.createChannel({ id: BUDGET_CHANNEL, name: 'Presupuesto', description: 'Avisos al acercarte al límite de una categoría', importance: n.Importance.High })
+    n.sendNotification({ ...(phone ? { ...LOOK, channelId: BUDGET_CHANNEL } : {}), title: 'Presupuesto', body: notices.map(x => x.text).join('\n') })
+    markShown(notices.flatMap(x => x.keys))
+  })

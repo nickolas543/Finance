@@ -171,7 +171,8 @@ export async function dedupeCategories(repo: Repo): Promise<number> {
     const [keep, ...dups] = [...group].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     const dupIds = new Set(dups.map(d => d.id))
     const keywords = [...new Set([...keep.keywords, ...dups.flatMap(d => d.keywords)])]
-    await repo.put<Category>('categories', { ...keep, keywords })
+    const budgetCents = group.find(c => c.budgetCents)?.budgetCents ?? null
+    await repo.put<Category>('categories', { ...keep, keywords, budgetCents: keep.budgetCents ?? budgetCents })
     for (const m of await repo.all<Movement>('movements', { includeDeleted: true }))
       if (dupIds.has(m.categoryId)) await repo.put<Movement>('movements', { ...m, categoryId: keep.id })
     for (const b of await repo.all<Bill>('bills', { includeDeleted: true }))

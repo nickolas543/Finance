@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router'
+import { budgetOf, leftText, type BudgetLevel } from '../../domain/budget'
 import { periodOf } from '../../domain/dates'
 import { formatPEN, parseAmountToCents } from '../../domain/money'
 import { normalize, trimPunct } from '../../domain/parser/normalize'
@@ -28,7 +29,7 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
   const cats = sortCategories(useRows<Category>('categories') ?? [])
   const [text, setText] = useState('')
   const [draft, setDraft] = useState<Draft | null>(null)
-  const [done, setDone] = useState('')
+  const [done, setDone] = useState<{ text: string; level: BudgetLevel } | null>(null)
   const [thinking, setThinking] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const actions = useRef<HTMLDivElement>(null)
@@ -40,7 +41,7 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
   async function interpret(raw: string) {
     const phrase = raw.trim()
     if (!phrase) return
-    setDone('')
+    setDone(null)
     let parsed = parseEntry(phrase, cats, today())
     if (parsed.confidence < CONFIDENCE_THRESHOLD && remoteParse && navigator.onLine) {
       setThinking(true)
@@ -104,10 +105,16 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
     }
     const amount = formatPEN(draft.amountCents)
     if (draft.kind === 'expense') {
-      const total = categoryTotal(await repo.all<Movement>('movements'), cat.id, periodOf(today(), 'month'))
-      setDone(`Guardado. Llevas ${formatPEN(total)} en ${cat.name} este mes.`)
+      const month = periodOf(today(), 'month')
+      const all = await repo.all<Movement>('movements')
+      const b = budgetOf(all, cat, month)
+      setDone(
+        b
+          ? { text: `Guardado. Llevas ${formatPEN(b.spentCents)} de ${formatPEN(b.budgetCents)} en ${cat.name} este mes. ${leftText(b)}.`, level: b.level }
+          : { text: `Guardado. Llevas ${formatPEN(categoryTotal(all, cat.id, month))} en ${cat.name} este mes.`, level: 'ok' },
+      )
     } else {
-      setDone(`Guardado: ingreso de ${amount} en ${cat.name}.`)
+      setDone({ text: `Guardado: ingreso de ${amount} en ${cat.name}.`, level: 'ok' })
     }
     setDraft(null)
     setText('')
@@ -144,7 +151,7 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
       <p className="quick__hint">Escribe o dicta como lo dirías: “ayer 12,50 menú”, “pensión 850”, “me pagaron el sueldo 3,500”.</p>
 
       {thinking && <p className="muted">Entendiendo la frase…</p>}
-      {done && <p className="done" role="status"><Icon name="check" />{done}</p>}
+      {done && <p className={`done done--${done.level}`} role="status"><Icon name={done.level === 'ok' ? 'check' : 'alert'} />{done.text.replaceAll('S/ ', 'S/\u00a0')}</p>}
 
       {draft && (
         <div className="card" aria-label="Confirmar registro">

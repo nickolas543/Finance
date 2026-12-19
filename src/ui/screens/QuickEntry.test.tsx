@@ -3,7 +3,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QuickEntry } from './QuickEntry'
 import { renderWith, setupDb } from '../../test/render'
-import type { Movement } from '../../domain/types'
+import type { Category, Movement } from '../../domain/types'
 
 const box = () => screen.getByRole('textbox', { name: /qué gastaste/i })
 
@@ -81,4 +81,17 @@ test('si la frase de Inicio llega con Registrar ya abierto, no se pierde', async
   await userEvent.click(screen.getByRole('button', { name: 'enviar' }))
   expect(await screen.findByRole('button', { name: 'Guardar' })).toBeInTheDocument()
   expect(screen.getByDisplayValue('850.00')).toBeInTheDocument()
+})
+
+test('con presupuesto dice cuánto queda y avisa al pasarse', async () => {
+  const ctx = await setupDb()
+  await ctx.repo.put<Category>('categories', { ...(await ctx.cat('Comida')), budgetCents: 10000 })
+  renderWith(ctx, <QuickEntry />)
+  const spend = async (phrase: string) => {
+    await userEvent.type(box(), `${phrase}{enter}`)
+    await userEvent.click(await screen.findByRole('button', { name: 'Guardar' }))
+    return screen.findByRole('status')
+  }
+  expect(await spend('50 soles comida')).toHaveTextContent('Guardado. Llevas S/ 50.00 de S/ 100.00 en Comida este mes. Te quedan S/ 50.00.')
+  expect(await spend('80 soles comida')).toHaveTextContent('Llevas S/ 130.00 de S/ 100.00 en Comida este mes. Te pasaste por S/ 30.00.')
 })

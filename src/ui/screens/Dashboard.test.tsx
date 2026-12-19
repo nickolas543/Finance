@@ -1,4 +1,5 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
+import type { Category } from '../../domain/types'
 import { Dashboard } from './Dashboard'
 import { renderWith, seedScenario, setupDb } from '../../test/render'
 
@@ -28,4 +29,17 @@ test('sin datos invita a registrar', async () => {
   const ctx = await setupDb()
   renderWith(ctx, <Dashboard />)
   expect(await screen.findByText(/Aún no hay movimientos/)).toBeInTheDocument()
+})
+
+test('presupuesto del mes: invita a crearlo y luego muestra lo más cercano al límite', async () => {
+  const ctx = await setupDb()
+  await seedScenario(ctx)
+  const { unmount } = renderWith(ctx, <Dashboard />)
+  expect(await screen.findByLabelText('Presupuesto del mes')).toHaveTextContent('Ponle un límite')
+  unmount()
+  await ctx.repo.put<Category>('categories', { ...(await ctx.cat('Comida')), budgetCents: 100000 })
+  await ctx.repo.put<Category>('categories', { ...(await ctx.cat('Salud')), budgetCents: 20000 })
+  renderWith(ctx, <Dashboard />)
+  const items = within(await screen.findByLabelText('Presupuesto del mes')).getAllByRole('listitem')
+  expect(items.map(i => i.textContent)).toEqual(['SaludTe pasaste por S/ 100.00', 'ComidaTe quedan S/ 100.00'])
 })

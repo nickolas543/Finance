@@ -17,6 +17,8 @@ export interface Category extends Base {
   kind: Kind
   keywords: string[]
   system?: 'debts'
+  /** Límite de gasto al mes; null o ausente = sin presupuesto. */
+  budgetCents?: number | null
 }
 
 export interface Account extends Base {

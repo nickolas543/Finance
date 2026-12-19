@@ -1,4 +1,5 @@
-import { dueToday, reminderKey, schedulePlan } from './plan'
+import type { BudgetRow } from '../domain/budget'
+import { budgetNotices, dueToday, reminderKey, schedulePlan } from './plan'
 import type { Bill } from '../domain/types'
 
 const bill = (id: string, dueDate: string, status: Bill['status'] = 'pending'): Bill =>
@@ -20,4 +21,29 @@ test('programa a las 8:00 de Lima y omite horas pasadas', () => {
   const early = schedulePlan(bills, '2026-12-17', new Date('2026-12-17T10:00:00Z'))
   expect(early).toHaveLength(3)
   expect(new Set(early.map(p => p.id)).size).toBe(3)
+})
+
+describe('budgetNotices', () => {
+  const row = (level: BudgetRow['level'], pct: number, leftCents: number, budgetCents = 60000) =>
+    ({ category: { id: 'c', name: 'Comida' }, spentCents: budgetCents - leftCents, budgetCents, pct, leftCents, level }) as BudgetRow
+  const texts = (r: BudgetRow, shown: string[] = [], month = '2026-12') => budgetNotices([r], month, new Set(shown)).map(n => n.text)
+
+  test('calla por debajo del 80 %, avisa al acercarse y al pasarse', () => {
+    expect(texts(row('ok', 79, 12001))).toEqual([])
+    expect(texts(row('near', 85, 9000))).toEqual(['Ya usaste el 85 % en Comida. Te quedan S/ 90.00.'])
+    expect(texts(row('over', 105, -3000))).toEqual(['Te pasaste por S/ 30.00 en Comida.'])
+  })
+
+  test('cada aviso sale una vez por mes y por límite', () => {
+    const near = budgetNotices([row('near', 85, 9000)], '2026-12', new Set())[0].keys
+    expect(texts(row('near', 90, 6000), near)).toEqual([])
+    expect(texts(row('over', 105, -3000), near)).toHaveLength(1)
+    expect(texts(row('near', 85, 9000), near, '2027-01')).toHaveLength(1)
+    expect(texts(row('near', 85, 10500, 70000), near)).toHaveLength(1)
+  })
+
+  test('si ya avisó que se pasó, borrar un gasto no vuelve a avisar', () => {
+    const over = budgetNotices([row('over', 105, -3000)], '2026-12', new Set())[0].keys
+    expect(texts(row('near', 95, 3000), over)).toEqual([])
+  })
 })

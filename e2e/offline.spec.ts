@@ -16,7 +16,7 @@ test('registra un gasto sin conexión y lo conserva al volver', async ({ page, c
   await page.getByRole('textbox', { name: /qué gastaste/i }).fill('50 soles comida')
   await page.keyboard.press('Enter')
   await page.getByRole('button', { name: 'Guardar' }).click()
-  await expect(page.getByText(/Llevas S\/ 50.00 en Comida este mes/)).toBeVisible()
+  await expect(page.getByText(/Llevas S\/\s50.00 en Comida este mes/)).toBeVisible()
   await page.reload()
   await unlock(page, '/movimientos')
   await expect(page.getByRole('list', { name: 'Movimientos' })).toContainText('S/ 50.00')

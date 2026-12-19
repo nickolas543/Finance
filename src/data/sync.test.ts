@@ -121,11 +121,28 @@ describe('adoptHousehold', () => {
 test('dedupeCategories une categorías repetidas por nombre', async () => {
   const a = await device('a')
   const comida = (await a.repo.all<Category>('categories')).find(c => c.name === 'Comida')!
-  const dup = await a.repo.put<Category>('categories', { ...comida, id: undefined as unknown as string, createdAt: '2099-01-01T00:00:00.000Z', keywords: ['chifa'] })
+  const dup = await a.repo.put<Category>('categories', { ...comida, id: undefined as unknown as string, createdAt: '2099-01-01T00:00:00.000Z', keywords: ['chifa'], budgetCents: 60000 })
   await a.repo.saveQuickEntry({ kind: 'expense', amountCents: 100, categoryId: dup.id, description: 'x', date: '2026-12-17' }, 'x')
   await dedupeCategories(a.repo)
   const live = (await a.repo.all<Category>('categories')).filter(c => c.name === 'Comida')
   expect(live).toHaveLength(1)
   expect(live[0].id).toBe(comida.id)
+  expect(live[0].budgetCents).toBe(60000)
   expect((await a.repo.all<Movement>('movements'))[0].categoryId).toBe(comida.id)
+})
+
+test('el presupuesto de una categoría llega al otro equipo, y quitarlo también', async () => {
+  const remote = fakeRemote()
+  const [a, b] = [await device('a'), await device('b')]
+  await b.db.categories.clear()
+  const c = (await a.repo.all<Category>('categories')).find(x => x.name === 'Comida')!
+  const onB = async () => (await b.repo.all<Category>('categories')).find(x => x.id === c.id)!.budgetCents
+  await a.repo.put<Category>('categories', { ...c, budgetCents: 60000 })
+  await createSync(a.db, remote).syncOnce()
+  await createSync(b.db, remote).syncOnce()
+  expect(await onB()).toBe(60000)
+  await a.repo.put<Category>('categories', { ...c, budgetCents: null })
+  await createSync(a.db, remote).syncOnce()
+  await createSync(b.db, remote).syncOnce()
+  expect(await onB()).toBeNull()
 })
