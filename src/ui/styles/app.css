@@ -279,6 +279,15 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .budget__intro { max-width: 60ch; margin: -0.5rem 0 1.25rem; color: var(--muted); }
 .budget__form { flex: 1; min-width: 0; }
 
+/* ---------- Cuánto puedo gastar ---------- */
+.budget__total.neg { color: var(--out); }
+.spend { margin: 0; display: grid; gap: 0.35rem; padding-top: 0.75rem; border-top: 1px solid var(--line); font-size: 0.95rem; }
+.spend div { display: flex; justify-content: space-between; gap: 1rem; }
+.spend dt { color: var(--muted); }
+.spend dd { margin: 0; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.spend__day { margin: -0.4rem 0 0.8rem; }
+.spend__note { margin: 0.7rem 0 0; font-size: 0.85rem; }
+
 /* ---------- Cuentas ---------- */
 .accounts > li { padding: 0.55rem 0; }
 .accounts__sum { font-weight: 700; }

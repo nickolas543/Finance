@@ -4,12 +4,14 @@ import { isOverdue } from '../../domain/bills'
 import { balanceTotals } from '../../domain/accounts'
 import { budgetRows, leftText } from '../../domain/budget'
 import { daysBetween, monthName, periodLabel, periodOf } from '../../domain/dates'
+import { spendable } from '../../domain/spendable'
 import type { Bill } from '../../domain/types'
 import { useApp } from '../AppContext'
 import { BudgetBar } from '../components/BudgetBar'
 import { Icon } from '../components/Icon'
 import { Money } from '../components/Money'
 import { PieChart } from '../components/PieChart'
+import { SpendableCard } from '../components/SpendableCard'
 import { useAccounts } from '../hooks/useAccounts'
 import { useFinance } from '../hooks/useFinance'
 
@@ -49,6 +51,8 @@ export function Dashboard() {
   if (!f || !accounts) return <p className="loading">Cargando…</p>
 
   const money = balanceTotals(accounts.rows)
+  // Sin cuentas configuradas se parte de lo anotado en el mes; sin ingresos anotados no hay de dónde calcular.
+  const have = accounts.configured ? money.haveCents : f.summary.incomeCents > 0 ? f.summary.balanceCents : null
   const budgets = budgetRows(f.movements, f.cats, period)
 
   function record(e: FormEvent) {
@@ -85,24 +89,34 @@ export function Dashboard() {
         </button>
       </form>
 
-      <div className="card" aria-label="Dónde está tu dinero">
-        <div className="card__head">
-          <h2>¿Dónde está tu dinero?</h2>
-          <Link to="/cuentas">{accounts.configured ? 'Ver cuentas' : 'Empezar'}</Link>
-        </div>
-        {accounts.configured ? (
-          <ul className="list accounts">
-            {accounts.rows.map(({ account, cents }) => (
-              <li key={account.id}>
-                <span className="list__main">{account.name}</span>
-                <span className={`list__amount${cents < 0 ? ' neg' : ''}`}>{account.type === 'card' && cents < 0 ? <>Debes <Money cents={-cents} /></> : <Money cents={cents} />}</span>
-              </li>
-            ))}
-            {accounts.rows.length > 1 && <li className="accounts__sum"><span className="list__main">Tienes en total</span><span className="list__amount"><Money cents={money.haveCents} /></span></li>}
-          </ul>
-        ) : (
-          <p className="list__sub">Dinos cuánto tienes en efectivo, banco y Yape, y la app lleva el saldo de cada uno.</p>
+      <div className={have === null ? undefined : 'grid grid--2'}>
+        {have !== null && (
+          <SpendableCard
+            data={spendable(have, f.bills, f.debts, f.pays, today())}
+            haveCents={have}
+            fromAccounts={accounts.configured}
+            cardDebtCents={accounts.configured ? money.oweCents : 0}
+          />
         )}
+        <div className="card" aria-label="Dónde está tu dinero">
+          <div className="card__head">
+            <h2>¿Dónde está tu dinero?</h2>
+            <Link to="/cuentas">{accounts.configured ? 'Ver cuentas' : 'Empezar'}</Link>
+          </div>
+          {accounts.configured ? (
+            <ul className="list accounts">
+              {accounts.rows.map(({ account, cents }) => (
+                <li key={account.id}>
+                  <span className="list__main">{account.name}</span>
+                  <span className={`list__amount${cents < 0 ? ' neg' : ''}`}>{account.type === 'card' && cents < 0 ? <>Debes <Money cents={-cents} /></> : <Money cents={cents} />}</span>
+                </li>
+              ))}
+              {accounts.rows.length > 1 && <li className="accounts__sum"><span className="list__main">Tienes en total</span><span className="list__amount"><Money cents={money.haveCents} /></span></li>}
+            </ul>
+          ) : (
+            <p className="list__sub">Dinos cuánto tienes en efectivo, banco y Yape, y la app lleva el saldo de cada uno.</p>
+          )}
+        </div>
       </div>
 
       <div className="grid grid--2">
