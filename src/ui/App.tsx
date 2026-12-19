@@ -28,7 +28,7 @@ function Locked({ children }: { children: ReactNode }) {
   const { db } = useApp()
   const cloud = useCloud()
   const pin = useLiveQuery(async () => (await db.meta.get('pin')) ?? null, [db])
-  if (pin === undefined) return <p className="loading">Cargando…</p>
+  if (pin === undefined) return <p className="loading boot">Cargando…</p>
   return (
     <PinGate
       stored={(pin?.value as StoredPin) ?? null}
@@ -53,7 +53,7 @@ function Boot() {
     })()
   }, [db, repo])
 
-  if (!ready) return <p className="loading">Cargando…</p>
+  if (!ready) return <p className="loading boot">Cargando…</p>
 
   return (
     <CloudGate cloud={cloud} store={store}>

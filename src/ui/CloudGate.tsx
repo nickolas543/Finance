@@ -161,9 +161,9 @@ export function CloudGate({ cloud, store, children }: Props) {
   }, [ready, pending])
 
   if (!cloud || !store) return <>{children}</>
-  if (email === undefined) return <p className="loading">Cargando…</p>
+  if (email === undefined) return <p className="loading boot">Cargando…</p>
   if (email === null) return <Login cloud={cloud} onDone={setEmail} />
-  if (!ready) return <p className="loading">Preparando tus datos…</p>
+  if (!ready) return <p className="loading boot">Preparando tus datos…</p>
 
   const value: CloudCtx = {
     state,

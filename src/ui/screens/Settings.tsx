@@ -161,7 +161,7 @@ function IntroSetting() {
       <h2>Al abrir la app</h2>
       <label className="row" style={{ minHeight: '2.6rem' }}>
         <input type="checkbox" checked={on} onChange={e => { setIntro(e.target.checked); setOn(e.target.checked) }} style={{ width: '1.3rem', height: '1.3rem' }} />
-        Mostrar la animación del logo en este equipo
+        Mostrar la animación de entrada en este equipo
       </label>
     </div>
   )
