@@ -19,3 +19,8 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Puente de impresión llamado desde JavaScript (MainActivity.kt)
+-keepclassmembers class pe.finanzasclaras.app.PrintBridge {
+  @android.webkit.JavascriptInterface <methods>;
+}

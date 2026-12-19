@@ -8,6 +8,7 @@ import { CategoryTable } from '../components/CategoryTable'
 import { PieChart } from '../components/PieChart'
 import { Icon, Mark } from '../components/Icon'
 import { useFinance } from '../hooks/useFinance'
+import { printPage } from '../printPage'
 import '../styles/print.css'
 
 export const REPORT_LIMITS = { categories: 8, debts: 5, bills: 6 }
@@ -73,7 +74,7 @@ export function Report() {
             </select>
           </label>
         )}
-        <button type="button" className="btn btn--primary" onClick={() => window.print()}><Icon name="print" size={20} /> Imprimir o guardar PDF</button>
+        <button type="button" className="btn btn--primary" onClick={() => printPage(`Finance ${toParam(period)}`)}><Icon name="print" size={20} /> Imprimir o guardar PDF</button>
       </div>
 
       <div className="sheet-wrap">
