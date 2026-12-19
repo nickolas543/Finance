@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { sortCategories } from '../../domain/categories'
 import { formatPEN, parseAmountToCents } from '../../domain/money'
 import { normalize } from '../../domain/parser/normalize'
-import type { Category, Kind, Movement } from '../../domain/types'
+import type { Account, Category, Kind, Movement } from '../../domain/types'
 import { useApp, useRows } from '../AppContext'
+import { AccountField } from '../components/AccountField'
 import { Money } from '../components/Money'
 
 type KindFilter = 'all' | Kind
@@ -14,12 +15,13 @@ function Editor({ m, cats, onClose }: { m: Movement; cats: Category[]; onClose: 
   const [description, setDescription] = useState(m.description)
   const [categoryId, setCategoryId] = useState(m.categoryId)
   const [date, setDate] = useState(m.date)
+  const [accountId, setAccountId] = useState(m.accountId)
   const [confirming, setConfirming] = useState(false)
   const cents = parseAmountToCents(amount)
 
   async function save() {
     if (!cents) return
-    await repo.put<Movement>('movements', { ...m, amountCents: cents, description, categoryId, date })
+    await repo.put<Movement>('movements', { ...m, amountCents: cents, description, categoryId, date, accountId })
     onClose()
   }
 
@@ -48,6 +50,7 @@ function Editor({ m, cats, onClose }: { m: Movement; cats: Category[]; onClose: 
           ))}
         </select>
       </label>
+      <AccountField label={m.kind === 'expense' ? 'Pagaste con' : 'Entró a'} value={accountId} onChange={setAccountId} />
       <label className="field">
         <span>Fecha</span>
         <input className="input" type="date" value={date} onChange={e => setDate(e.target.value || date)} />
@@ -75,6 +78,7 @@ export function Movements() {
   const { repo } = useApp()
   const movements = useRows<Movement>('movements', { includeDeleted: true })
   const cats = sortCategories(useRows<Category>('categories') ?? [])
+  const accounts = useRows<Account>('accounts') ?? []
   const [q, setQ] = useState('')
   const [catId, setCatId] = useState('')
   const [kind, setKind] = useState<KindFilter>('all')
@@ -83,6 +87,7 @@ export function Movements() {
 
   if (!movements) return <p className="loading">Cargando…</p>
   const catById = new Map(cats.map(c => [c.id, c]))
+  const accountName = new Map(accounts.length > 1 ? accounts.map(a => [a.id, a.name]) : [])
 
   if (editing) return <Editor m={editing} cats={cats} onClose={() => setEditing(null)} />
 
@@ -93,7 +98,7 @@ export function Movements() {
     .filter(m => !catId || m.categoryId === catId)
     .filter(m => {
       if (!nq) return true
-      const hay = normalize(`${m.description} ${catById.get(m.categoryId)?.name ?? ''} ${m.rawText ?? ''} ${formatPEN(m.amountCents)}`)
+      const hay = normalize(`${m.description} ${catById.get(m.categoryId)?.name ?? ''} ${m.rawText ?? ''} ${accountName.get(m.accountId) ?? ''} ${formatPEN(m.amountCents)}`)
       return hay.includes(nq)
     })
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
@@ -137,7 +142,7 @@ export function Movements() {
                   <span className="dot" style={{ background: c?.color }} />
                   <div className="list__main">
                     <p className="list__title">{m.description || c?.name}</p>
-                    <p className="list__sub">{m.date} · {c?.name}</p>
+                    <p className="list__sub">{m.date} · {c?.name}{accountName.has(m.accountId) && ` · ${accountName.get(m.accountId)}`}</p>
                   </div>
                   <span className={`list__amount ${m.kind === 'income' ? 'pos' : ''}`}>
                     {m.kind === 'income' ? '+' : '−'}<Money cents={m.amountCents} />

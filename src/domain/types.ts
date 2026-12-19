@@ -24,7 +24,18 @@ export interface Category extends Base {
 export interface Account extends Base {
   name: string
   type: 'cash' | 'bank' | 'card' | 'wallet'
+  /** Ajuste para que el saldo calculado coincida con el real. */
   initialCents: number
+  /** Cuándo se eligió como principal; gana la marca más reciente. */
+  mainAt?: string | null
+}
+
+/** Dinero que pasa de una cuenta a otra: no es gasto ni ingreso. */
+export interface Transfer extends Base {
+  fromAccountId: string
+  toAccountId: string
+  amountCents: number
+  date: ISODate
 }
 
 export interface Movement extends Base {

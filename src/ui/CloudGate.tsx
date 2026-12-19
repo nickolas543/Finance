@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { pinPending, pushPin, syncPin } from '../data/pin'
 import { guardRepo } from '../data/readOnly'
 import type { CloudClient } from '../data/supabase'
-import { adoptHousehold, createSync, dedupeCategories, pendingCount, resetLocal, type RemoteStore, type Sync } from '../data/sync'
+import { adoptHousehold, createSync, dedupeAccounts, dedupeCategories, pendingCount, resetLocal, type RemoteStore, type Sync } from '../data/sync'
 import { planOf, type Access, type Plan } from '../domain/access'
 import { cancelNativeReminders } from '../notify/native'
 import { enableReminders, type ReminderResult } from '../push/subscribe'
@@ -127,7 +127,7 @@ export function CloudGate({ cloud, store, children }: Props) {
           await repo.ensureSeed(hid)
           await s.syncOnce()
         }
-        if (!expired(access.current) && (await dedupeCategories(repo)) > 0) await s.syncOnce()
+        if (!expired(access.current) && (await dedupeCategories(repo)) + (await dedupeAccounts(repo)) > 0) await s.syncOnce()
         await pinReady
         setState('ok')
       } catch {

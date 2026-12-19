@@ -10,6 +10,7 @@ Lo que la separa de una hoja de Excel: se registra escribiendo o dictando una fr
 - **Inicio**: lo que entró, lo que salió, lo que queda, el mayor gasto y los pagos que se acercan.
 - **Movimientos**: buscar, filtrar, editar y una papelera de 30 días.
 - **Estadísticas**: torta por categoría con porcentajes que suman 100, comparación con el período anterior y barras de 6 meses.
+- **Cuentas**: saldo de efectivo, banco, Yape y tarjeta de crédito, pases entre ellas y corrección en un toque. "50 en comida con Yape" baja el saldo de Yape.
 - **Presupuesto**: límite mensual por categoría, con lo que queda y avisos al 80 % y al pasarse.
 - **Deudas**: lo que debes y lo que te deben, con abonos y avance.
 - **Pagos fijos**: pensiones, universidad, celulares y servicios, con calendario, repetición mensual y avisos.

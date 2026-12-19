@@ -13,6 +13,7 @@ const MAIN: Item[] = [
   { to: '/estadisticas', label: 'Estadísticas', icon: 'chart' },
 ]
 export const MORE: Item[] = [
+  { to: '/cuentas', label: 'Cuentas', icon: 'wallet' },
   { to: '/presupuesto', label: 'Presupuesto', icon: 'budget' },
   { to: '/deudas', label: 'Deudas', icon: 'card' },
   { to: '/pagos', label: 'Pagos', icon: 'calendar' },

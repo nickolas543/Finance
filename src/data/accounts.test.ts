@@ -1,4 +1,4 @@
-import { FinanzasDB } from './db'
+import { FinanzasDB, TABLES } from './db'
 import { createRepo } from './repo'
 import { guardRepo } from './readOnly'
 import { csvCell, exportCsv } from './exportCsv'
@@ -40,7 +40,7 @@ test('con el plan vencido no intenta subir, pero sí baja y conserva lo pendient
     pullSince: async () => { pulls++; return [] },
   })
   await createSync(db, remote, () => false).syncOnce()
-  expect(pulls).toBe(6)
+  expect(pulls).toBe(TABLES.length)
   expect(before).toBeGreaterThan(0)
   expect(await pendingCount(db)).toBe(before)
 })

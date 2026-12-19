@@ -1,20 +1,23 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router'
+import { accountBalance, balanceText } from '../../domain/accounts'
 import { budgetOf, leftText, type BudgetLevel } from '../../domain/budget'
 import { periodOf } from '../../domain/dates'
 import { formatPEN, parseAmountToCents } from '../../domain/money'
 import { normalize, trimPunct } from '../../domain/parser/normalize'
+import { findAccount } from '../../domain/parser/findAccount'
 import { CONFIDENCE_THRESHOLD, parseEntry, type ParsedEntry } from '../../domain/parser/parseEntry'
 import { categoryTotal } from '../../domain/stats'
-import type { Category, Kind, Movement } from '../../domain/types'
+import type { Category, Kind, Movement, Transfer } from '../../domain/types'
 import { sortCategories } from '../../domain/categories'
 import { useApp, useRows } from '../AppContext'
+import { useAccountChoices } from '../hooks/useAccounts'
 import { useSpeech } from '../hooks/useSpeech'
 import { Icon } from '../components/Icon'
 
 export type RemoteParse = (text: string, cats: Category[], today: string) => Promise<ParsedEntry | null>
 
-type Draft = ParsedEntry & { raw: string; parsedCategoryId: string | null; amountText: string }
+type Draft = ParsedEntry & { raw: string; parsedCategoryId: string | null; amountText: string; accountId: string | null }
 
 const STOP = new Set(['gaste', 'pague', 'compre', 'en', 'de', 'del', 'el', 'la', 'los', 'las', 'me', 'mi', 'un', 'una', 'y', 'por', 'para'])
 
@@ -27,6 +30,7 @@ function mainWord(description: string): string | null {
 export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
   const { repo, today } = useApp()
   const cats = sortCategories(useRows<Category>('categories') ?? [])
+  const accounts = useAccountChoices()
   const [text, setText] = useState('')
   const [draft, setDraft] = useState<Draft | null>(null)
   const [done, setDone] = useState<{ text: string; level: BudgetLevel } | null>(null)
@@ -42,11 +46,13 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
     const phrase = raw.trim()
     if (!phrase) return
     setDone(null)
-    let parsed = parseEntry(phrase, cats, today())
+    // Con varias cuentas, "con Yape" dice con qué se pagó y no es parte de la descripción.
+    const paid = accounts.length > 0 ? findAccount(phrase, accounts) : { accountId: null, text: phrase }
+    let parsed = parseEntry(paid.text, cats, today())
     if (parsed.confidence < CONFIDENCE_THRESHOLD && remoteParse && navigator.onLine) {
       setThinking(true)
       try {
-        parsed = (await remoteParse(phrase, cats, today())) ?? parsed
+        parsed = (await remoteParse(paid.text, cats, today())) ?? parsed
       } finally {
         setThinking(false)
       }
@@ -55,6 +61,7 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
       ...parsed,
       raw: phrase,
       parsedCategoryId: parsed.categoryId,
+      accountId: paid.accountId,
       amountText: parsed.amountCents ? (parsed.amountCents / 100).toFixed(2) : '',
     })
   }
@@ -95,8 +102,9 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
   async function save() {
     if (!draft || !draft.amountCents || !draft.categoryId) return
     const cat = cats.find(c => c.id === draft.categoryId)!
+    const account = accounts.find(a => a.id === draft.accountId) ?? accounts[0]
     await repo.saveQuickEntry(
-      { kind: draft.kind, amountCents: draft.amountCents, categoryId: draft.categoryId, description: draft.description || cat.name, date: draft.date },
+      { kind: draft.kind, amountCents: draft.amountCents, categoryId: draft.categoryId, description: draft.description || cat.name, date: draft.date, accountId: account?.id },
       draft.raw,
     )
     if (draft.categoryId !== draft.parsedCategoryId) {
@@ -104,17 +112,19 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
       if (w) await repo.learnKeyword(draft.categoryId, w)
     }
     const amount = formatPEN(draft.amountCents)
+    const all = await repo.all<Movement>('movements')
+    // Con varias cuentas, también dice cómo quedó la que se usó.
+    const left = account ? ` ${balanceText({ account, cents: accountBalance(account, all, await repo.all<Transfer>('transfers'), today()) })}.` : ''
     if (draft.kind === 'expense') {
       const month = periodOf(today(), 'month')
-      const all = await repo.all<Movement>('movements')
       const b = budgetOf(all, cat, month)
       setDone(
         b
-          ? { text: `Guardado. Llevas ${formatPEN(b.spentCents)} de ${formatPEN(b.budgetCents)} en ${cat.name} este mes. ${leftText(b)}.`, level: b.level }
-          : { text: `Guardado. Llevas ${formatPEN(categoryTotal(all, cat.id, month))} en ${cat.name} este mes.`, level: 'ok' },
+          ? { text: `Guardado. Llevas ${formatPEN(b.spentCents)} de ${formatPEN(b.budgetCents)} en ${cat.name} este mes. ${leftText(b)}.${left}`, level: b.level }
+          : { text: `Guardado. Llevas ${formatPEN(categoryTotal(all, cat.id, month))} en ${cat.name} este mes.${left}`, level: 'ok' },
       )
     } else {
-      setDone({ text: `Guardado: ingreso de ${amount} en ${cat.name}.`, level: 'ok' })
+      setDone({ text: `Guardado: ingreso de ${amount} en ${cat.name}.${left}`, level: 'ok' })
     }
     setDraft(null)
     setText('')
@@ -148,7 +158,7 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
           <Icon name="send" />
         </button>
       </form>
-      <p className="quick__hint">Escribe o dicta como lo dirías: “ayer 12,50 menú”, “pensión 850”, “me pagaron el sueldo 3,500”.</p>
+      <p className="quick__hint">Escribe o dicta como lo dirías: “ayer 12,50 menú”, “pensión 850”, “me pagaron el sueldo 3,500”{accounts.length > 0 && ', “50 comida con Yape”'}.</p>
 
       {thinking && <p className="muted">Entendiendo la frase…</p>}
       {done && <p className={`done done--${done.level}`} role="status"><Icon name={done.level === 'ok' ? 'check' : 'alert'} />{done.text.replaceAll('S/ ', 'S/\u00a0')}</p>}
@@ -183,6 +193,18 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
               </button>
             ))}
           </div>
+          {accounts.length > 0 && (
+            <>
+              <p className="field"><span>{draft.kind === 'expense' ? 'Pagaste con' : 'Entró a'}</span></p>
+              <div className="chips" style={{ marginBottom: '1rem' }}>
+                {accounts.map((a, i) => (
+                  <button key={a.id} type="button" className="chip" aria-pressed={draft.accountId ? a.id === draft.accountId : i === 0} onClick={() => setDraft({ ...draft, accountId: a.id })}>
+                    {a.name}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           <label className="field">
             <span>Descripción</span>
             <input className="input" value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} />

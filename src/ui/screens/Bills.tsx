@@ -5,6 +5,7 @@ import { daysBetween, daysInMonth, monthName, type Recurrence } from '../../doma
 import { parseAmountToCents } from '../../domain/money'
 import type { Bill, Category } from '../../domain/types'
 import { useApp, useRows } from '../AppContext'
+import { useAccountChoices } from '../hooks/useAccounts'
 import { Money } from '../components/Money'
 import { Icon } from '../components/Icon'
 
@@ -119,6 +120,8 @@ export function Bills() {
   const cats = sortCategories(useRows<Category>('categories') ?? [])
   const [view, setView] = useState<'list' | 'calendar'>('list')
   const [creating, setCreating] = useState(false)
+  const accounts = useAccountChoices()
+  const [paying, setPaying] = useState<string | null>(null)
   if (!bills) return <p className="loading">Cargando…</p>
 
   const t = today()
@@ -153,10 +156,18 @@ export function Bills() {
                       <p className="list__sub">{dueText(b, t)}{b.recurrence !== 'none' && ' · se repite'}</p>
                     </div>
                     <span className="list__amount"><Money cents={b.amountCents} /></span>
-                    <div className="actions">
-                    <button type="button" className="btn btn--small btn--primary" onClick={() => void repo.payBill(b.id, t)}>Marcar pagado</button>
-                    <button type="button" className="btn btn--small" aria-label={`Eliminar ${b.concept}`} onClick={() => void repo.softDelete('bills', b.id)}>Eliminar</button>
-                    </div>
+                    {paying === b.id ? (
+                      <div className="actions" role="group" aria-label={`¿Con qué pagaste ${b.concept}?`}>
+                        <span className="list__sub actions__ask">¿Con qué pagaste?</span>
+                        {accounts.map(a => <button key={a.id} type="button" className="btn btn--small" onClick={() => { setPaying(null); void repo.payBill(b.id, t, a.id) }}>{a.name}</button>)}
+                        <button type="button" className="btn btn--small" onClick={() => setPaying(null)}>Cancelar</button>
+                      </div>
+                    ) : (
+                      <div className="actions">
+                        <button type="button" className="btn btn--small btn--primary" onClick={() => (accounts.length > 0 ? setPaying(b.id) : void repo.payBill(b.id, t))}>Marcar pagado</button>
+                        <button type="button" className="btn btn--small" aria-label={`Eliminar ${b.concept}`} onClick={() => void repo.softDelete('bills', b.id)}>Eliminar</button>
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>

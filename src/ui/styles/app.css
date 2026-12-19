@@ -278,6 +278,16 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .budget__total small { font: 500 0.95rem var(--sans); color: var(--muted); }
 .budget__intro { max-width: 60ch; margin: -0.5rem 0 1.25rem; color: var(--muted); }
 .budget__form { flex: 1; min-width: 0; }
+
+/* ---------- Cuentas ---------- */
+.accounts > li { padding: 0.55rem 0; }
+.accounts__sum { font-weight: 700; }
+.accounts__intro { max-width: 60ch; margin-bottom: 1rem; }
+.accounts__hint { margin: -0.3rem 0 0.9rem; font-size: 0.85rem; }
+.accounts__actions, .accounts__done { margin: 0 0 1rem; }
+.accounts__actions .btn { flex: 1 1 auto; padding-inline: 0.8rem; white-space: nowrap; }
+.accounts__passes .list__title { white-space: normal; }
+.actions__ask { width: 100%; margin: 0; }
 .budget__usual { margin: 0 0 0.9rem; text-align: left; }
 
 .badge { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 0.12rem 0.55rem; border-radius: 999px; }

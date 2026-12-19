@@ -28,6 +28,7 @@ beforeAll(async () => {
   await db.exec(`alter default privileges in schema public grant all on tables to authenticated, anon; grant all on all tables in schema public to authenticated, anon;`)
   await db.exec(sql('./0003_accounts.sql'))
   await db.exec(sql('./0004_budgets.sql'))
+  await db.exec(sql('./0005_transfers.sql'))
 }, 60_000)
 
 afterAll(() => db.close())
@@ -112,6 +113,28 @@ test('el presupuesto se guarda, se quita y no admite montos inválidos', async (
     expect((await set(null)).rows[0].b).toBeNull()
     await expect(set(0)).rejects.toThrow(/check constraint/)
   })
+})
+
+test('los pases son de cada hogar y no admiten montos ni cuentas inválidas', async () => {
+  const pass = (id: string, h: string, from: string, to: string, cents: number) =>
+    db.query(
+      `insert into transfers (id, household_id, created_at, updated_at, from_account_id, to_account_id, amount_cents, date)
+       values ($1, $2, now(), now(), $3, $4, $5, '2026-12-19')`,
+      [id, h, from, to, cents],
+    )
+  const id = 'd1111111-1111-4111-8111-111111111111'
+  await as(U1, async () => {
+    await pass(id, H1, U1, U2, 20000)
+    await expect(pass(U1, H1, U1, U1, 100)).rejects.toThrow(/check constraint/)
+    await expect(pass(U1, H1, U1, U2, 0)).rejects.toThrow(/check constraint/)
+    expect((await db.query('select id from transfers')).rows).toEqual([{ id }])
+  })
+  await as(U2, async () => {
+    expect((await db.query('select id from transfers')).rows).toEqual([])
+    await expect(pass(U2, H1, U1, U2, 100)).rejects.toThrow(/row-level security/)
+    await db.query('delete from transfers')
+  })
+  expect((await db.query('select id from transfers')).rows).toHaveLength(1)
 })
 
 test('las suscripciones push son de cada usuario y de su hogar', async () => {

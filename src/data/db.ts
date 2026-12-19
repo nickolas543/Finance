@@ -1,11 +1,11 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Account, Bill, Category, Debt, DebtPayment, Movement } from '../domain/types'
+import type { Account, Bill, Category, Debt, DebtPayment, Movement, Transfer } from '../domain/types'
 
 /** Fila local: la entidad + marca de pendiente de sincronizar. */
 export type Row<T> = T & { dirty: 0 | 1 }
 
-export type TableName = 'categories' | 'accounts' | 'movements' | 'debts' | 'debtPayments' | 'bills'
-export const TABLES: TableName[] = ['categories', 'accounts', 'movements', 'debts', 'debtPayments', 'bills']
+export type TableName = 'categories' | 'accounts' | 'movements' | 'debts' | 'debtPayments' | 'bills' | 'transfers'
+export const TABLES: TableName[] = ['categories', 'accounts', 'movements', 'debts', 'debtPayments', 'bills', 'transfers']
 
 export class FinanzasDB extends Dexie {
   categories!: EntityTable<Row<Category>, 'id'>
@@ -14,6 +14,7 @@ export class FinanzasDB extends Dexie {
   debts!: EntityTable<Row<Debt>, 'id'>
   debtPayments!: EntityTable<Row<DebtPayment>, 'id'>
   bills!: EntityTable<Row<Bill>, 'id'>
+  transfers!: EntityTable<Row<Transfer>, 'id'>
   meta!: EntityTable<{ key: string; value: unknown }, 'key'>
 
   constructor(name = 'finanzas-claras') {
@@ -27,5 +28,6 @@ export class FinanzasDB extends Dexie {
       bills: 'id, dueDate, status, dirty',
       meta: 'key',
     })
+    this.version(2).stores({ transfers: 'id, dirty' })
   }
 }

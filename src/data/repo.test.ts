@@ -1,3 +1,4 @@
+import Dexie from 'dexie'
 import { FinanzasDB } from './db'
 import { createRepo } from './repo'
 import type { Bill, Category, Debt, Movement } from '../domain/types'
@@ -79,4 +80,22 @@ test('learnKeyword no duplica y la quita de otras categorías', async () => {
   await repo.learnKeyword((await cat('Transporte')).id, 'chifa')
   expect((await cat('Comida')).keywords).not.toContain('chifa')
   expect((await cat('Transporte')).keywords).toContain('chifa')
+})
+
+test('al actualizar desde la versión anterior se conservan los datos y aparecen los pases', async () => {
+  const name = `vieja-${Math.random()}`
+  const old = new Dexie(name)
+  old.version(1).stores({
+    categories: 'id, kind, dirty', accounts: 'id, dirty', movements: 'id, date, categoryId, dirty, billId, debtPaymentId',
+    debts: 'id, dirty', debtPayments: 'id, debtId, dirty', bills: 'id, dueDate, status, dirty', meta: 'key',
+  })
+  await old.table('movements').add({ id: 'm1', amountCents: 5000, deletedAt: null, dirty: 1 })
+  await old.table('meta').add({ key: 'householdId', value: 'h9' })
+  old.close()
+  const now = new FinanzasDB(name)
+  const r = createRepo(now)
+  expect(await r.all('movements')).toEqual([{ id: 'm1', amountCents: 5000, deletedAt: null }])
+  expect((await now.meta.get('householdId'))?.value).toBe('h9')
+  expect(await r.all('transfers')).toEqual([])
+  await now.delete()
 })

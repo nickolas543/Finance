@@ -1,4 +1,5 @@
 import { v4 as uuid } from 'uuid'
+import { SEED_NAME } from './accounts'
 import type { Account, Category, Kind } from './types'
 
 type SeedCat = [name: string, icon: string, color: string, kind: Kind, keywords: string[], system?: 'debts']
@@ -35,5 +36,5 @@ export function seedCategories(householdId: string, now: string): Category[] {
 }
 
 export function seedAccount(householdId: string, now: string): Account {
-  return { id: uuid(), householdId, createdAt: now, updatedAt: now, deletedAt: null, name: 'Principal', type: 'cash', initialCents: 0 }
+  return { id: uuid(), householdId, createdAt: now, updatedAt: now, deletedAt: null, name: SEED_NAME, type: 'cash', initialCents: 0 }
 }

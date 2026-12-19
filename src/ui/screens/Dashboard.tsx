@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { isOverdue } from '../../domain/bills'
+import { balanceTotals } from '../../domain/accounts'
 import { budgetRows, leftText } from '../../domain/budget'
 import { daysBetween, monthName, periodLabel, periodOf } from '../../domain/dates'
 import type { Bill } from '../../domain/types'
@@ -9,6 +10,7 @@ import { BudgetBar } from '../components/BudgetBar'
 import { Icon } from '../components/Icon'
 import { Money } from '../components/Money'
 import { PieChart } from '../components/PieChart'
+import { useAccounts } from '../hooks/useAccounts'
 import { useFinance } from '../hooks/useFinance'
 
 /** Saludo según la hora de Lima. */
@@ -43,8 +45,10 @@ export function Dashboard() {
   const [phrase, setPhrase] = useState('')
   const period = periodOf(today(), 'month')
   const f = useFinance(period)
-  if (!f) return <p className="loading">Cargando…</p>
+  const accounts = useAccounts()
+  if (!f || !accounts) return <p className="loading">Cargando…</p>
 
+  const money = balanceTotals(accounts.rows)
   const budgets = budgetRows(f.movements, f.cats, period)
 
   function record(e: FormEvent) {
@@ -80,6 +84,26 @@ export function Dashboard() {
           <Icon name={phrase.trim() ? 'send' : 'plus'} size={20} />
         </button>
       </form>
+
+      <div className="card" aria-label="Dónde está tu dinero">
+        <div className="card__head">
+          <h2>¿Dónde está tu dinero?</h2>
+          <Link to="/cuentas">{accounts.configured ? 'Ver cuentas' : 'Empezar'}</Link>
+        </div>
+        {accounts.configured ? (
+          <ul className="list accounts">
+            {accounts.rows.map(({ account, cents }) => (
+              <li key={account.id}>
+                <span className="list__main">{account.name}</span>
+                <span className={`list__amount${cents < 0 ? ' neg' : ''}`}>{account.type === 'card' && cents < 0 ? <>Debes <Money cents={-cents} /></> : <Money cents={cents} />}</span>
+              </li>
+            ))}
+            {accounts.rows.length > 1 && <li className="accounts__sum"><span className="list__main">Tienes en total</span><span className="list__amount"><Money cents={money.haveCents} /></span></li>}
+          </ul>
+        ) : (
+          <p className="list__sub">Dinos cuánto tienes en efectivo, banco y Yape, y la app lleva el saldo de cada uno.</p>
+        )}
+      </div>
 
       <div className="grid grid--2">
         <div className="card">

@@ -4,11 +4,12 @@
 
 import { v4 as uuid } from 'uuid'
 import { normalize } from '../domain/parser/normalize'
-import type { Base, Bill, Category, Movement } from '../domain/types'
+import { isSeed, sameName, sortAccounts } from '../domain/accounts'
+import type { Account, Base, Bill, Category, DebtPayment, Movement, Transfer } from '../domain/types'
 import { TABLES, type FinanzasDB, type Row, type TableName } from './db'
 import type { Repo } from './repo'
 
-export type RemoteTable = 'categories' | 'accounts' | 'movements' | 'debts' | 'debt_payments' | 'bills'
+export type RemoteTable = 'categories' | 'accounts' | 'movements' | 'debts' | 'debt_payments' | 'bills' | 'transfers'
 type RemoteRow = Record<string, unknown>
 
 export interface RemoteStore {
@@ -21,7 +22,7 @@ export const remoteName = (t: TableName): RemoteTable => (t === 'debtPayments' ?
 
 const toSnakeKey = (k: string) => k.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`)
 const toCamelKey = (k: string) => k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase())
-const TIMESTAMPS = new Set(['createdAt', 'updatedAt', 'deletedAt'])
+const TIMESTAMPS = new Set(['createdAt', 'updatedAt', 'deletedAt', 'mainAt'])
 
 export function toRemote(row: Record<string, unknown>): RemoteRow {
   const out: RemoteRow = {}
@@ -181,4 +182,40 @@ export async function dedupeCategories(repo: Repo): Promise<number> {
     removed += dups.length
   }
   return removed
+}
+
+/**
+ * Une cuentas repetidas (mismo nombre y tipo) y absorbe la cuenta inicial sin configurar
+ * cuando otro equipo ya configuró las suyas. Los movimientos pasan a la que queda.
+ */
+export async function dedupeAccounts(repo: Repo): Promise<number> {
+  const accounts = await repo.all<Account>('accounts')
+  const real = accounts.filter(a => !isSeed(a))
+  const into = new Map<string, string>() // repetida → la que queda
+  // Una configurada nunca se une a una semilla: así las dos no se apuntan entre sí.
+  const byAge = [...(real.length > 0 ? real : accounts)].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+  for (const a of accounts) {
+    const keep = isSeed(a) && real.length > 0 ? sortAccounts(real)[0] : byAge.find(b => b.type === a.type && sameName(b.name, a.name))!
+    if (keep.id !== a.id) into.set(a.id, keep.id)
+  }
+  if (into.size === 0) return 0
+  // Una semilla puede apuntar a una cuenta que también es repetida.
+  const target = (id: string): string => (into.has(id) ? target(into.get(id)!) : id)
+
+  for (const a of accounts) {
+    const extra = accounts.filter(d => d.id !== a.id && target(d.id) === a.id).reduce((n, d) => n + d.initialCents, 0)
+    if (!into.has(a.id) && extra !== 0) await repo.put<Account>('accounts', { ...a, initialCents: a.initialCents + extra })
+  }
+  for (const m of await repo.all<Movement>('movements', { includeDeleted: true }))
+    if (into.has(m.accountId)) await repo.put<Movement>('movements', { ...m, accountId: target(m.accountId) })
+  for (const p of await repo.all<DebtPayment>('debtPayments', { includeDeleted: true }))
+    if (into.has(p.accountId)) await repo.put<DebtPayment>('debtPayments', { ...p, accountId: target(p.accountId) })
+  for (const t of await repo.all<Transfer>('transfers', { includeDeleted: true })) {
+    const [fromAccountId, toAccountId] = [target(t.fromAccountId), target(t.toAccountId)]
+    if (fromAccountId === t.fromAccountId && toAccountId === t.toAccountId) continue
+    if (fromAccountId === toAccountId) await repo.softDelete('transfers', t.id)
+    else await repo.put<Transfer>('transfers', { ...t, fromAccountId, toAccountId })
+  }
+  for (const id of into.keys()) await repo.softDelete('accounts', id)
+  return into.size
 }

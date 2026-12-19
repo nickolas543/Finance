@@ -4,10 +4,14 @@ import { markBillPaid } from '../domain/bills'
 import { paymentToMovement } from '../domain/debts'
 import { normalize } from '../domain/parser/normalize'
 import { seedAccount, seedCategories } from '../domain/seed'
-import type { Account, Base, Bill, Category, Debt, DebtPayment, Draft, Kind, Movement } from '../domain/types'
+import { accountBalance, sortAccounts } from '../domain/accounts'
+import type { Account, Base, Bill, Category, Debt, DebtPayment, Draft, Kind, Movement, Transfer } from '../domain/types'
 import { TABLES, type FinanzasDB, type TableName } from './db'
 
-export type QuickSave = { kind: Kind; amountCents: number; categoryId: string; description: string; date: ISODate }
+export type QuickSave = { kind: Kind; amountCents: number; categoryId: string; description: string; date: ISODate; accountId?: string }
+
+/** Lo que se tiene hoy en cada lugar al empezar; null = no lo usa. La tarjeta va como deuda positiva. */
+export type Start = { cash: number; bank: number | null; wallet: number | null; card: number | null }
 
 export function createRepo(db: FinanzasDB, clock: () => string = () => new Date().toISOString()) {
   // Dexie tipa cada tabla distinto; aquí las tratamos de forma genérica.
@@ -47,15 +51,26 @@ export function createRepo(db: FinanzasDB, clock: () => string = () => new Date(
     await table(t).update(id, { deletedAt, updatedAt: clock(), dirty: 1 })
   }
 
-  async function firstAccount(): Promise<Account> {
-    const accs = await all<Account>('accounts')
-    if (!accs[0]) throw new Error('No hay cuenta')
-    return accs[0]
+  /** La cuenta elegida o, si no se eligió ninguna, la principal. */
+  async function accountOr(id?: string): Promise<string> {
+    if (id) return id
+    const [main] = sortAccounts(await all<Account>('accounts'))
+    if (!main) throw new Error('No hay cuenta')
+    return main.id
+  }
+
+  /** Mueve el punto de partida para que el saldo de hoy sea `cents`; no crea ningún gasto ni ingreso. */
+  async function setBalance(a: Account, cents: number, today: ISODate): Promise<void> {
+    await db.transaction('rw', [db.accounts, db.movements, db.transfers, db.meta], async () => {
+      const now = accountBalance(a, await all<Movement>('movements'), await all<Transfer>('transfers'), today)
+      await put<Account>('accounts', { ...a, initialCents: a.initialCents + cents - now })
+    })
   }
 
   return {
     put,
     all,
+    setBalance,
 
     async ensureSeed(hid: string): Promise<void> {
       await db.transaction('rw', [db.meta, db.categories, db.accounts], async () => {
@@ -88,7 +103,7 @@ export function createRepo(db: FinanzasDB, clock: () => string = () => new Date(
         amountCents: p.amountCents,
         date: p.date,
         categoryId: p.categoryId,
-        accountId: (await firstAccount()).id,
+        accountId: await accountOr(p.accountId),
         description: p.description,
         rawText: raw,
         source: 'quick',
@@ -97,26 +112,39 @@ export function createRepo(db: FinanzasDB, clock: () => string = () => new Date(
       })
     },
 
-    async payBill(billId: string, paidOn: ISODate): Promise<void> {
+    async payBill(billId: string, paidOn: ISODate, accountId?: string): Promise<void> {
       await db.transaction('rw', [db.bills, db.movements, db.accounts, db.meta], async () => {
         const bill = await db.bills.get(billId)
         if (!bill || bill.status === 'paid') return
-        const { paid, movement, next } = markBillPaid(bill, paidOn, (await firstAccount()).id)
+        const { paid, movement, next } = markBillPaid(bill, paidOn, await accountOr(accountId))
         await put<Bill>('bills', paid)
         await put<Movement>('movements', movement)
         if (next) await put<Bill>('bills', next)
       })
     },
 
-    async addDebtPayment(debtId: string, cents: number, date: ISODate): Promise<void> {
+    async addDebtPayment(debtId: string, cents: number, date: ISODate, accountId?: string): Promise<void> {
       await db.transaction('rw', [db.debts, db.debtPayments, db.movements, db.categories, db.accounts, db.meta], async () => {
         const debt = (await db.debts.get(debtId)) as Debt | undefined
         if (!debt) throw new Error('Deuda no encontrada')
         const cats = await all<Category>('categories')
         const debtsCat = cats.find(c => c.system === 'debts')!
         const incomeCat = cats.find(c => c.kind === 'income' && c.name === 'Otros ingresos') ?? cats.find(c => c.kind === 'income')!
-        const pay = await put<DebtPayment>('debtPayments', { debtId, amountCents: cents, date, accountId: (await firstAccount()).id })
+        const pay = await put<DebtPayment>('debtPayments', { debtId, amountCents: cents, date, accountId: await accountOr(accountId) })
         await put<Movement>('movements', paymentToMovement(debt, pay, debtsCat.id, incomeCat.id))
+      })
+    },
+
+    /** Primera configuración: la cuenta inicial pasa a ser Efectivo y se crean las demás que se usen. */
+    async startAccounts(s: Start, today: ISODate): Promise<void> {
+      await db.transaction('rw', [db.accounts, db.movements, db.transfers, db.meta], async () => {
+        const [first] = sortAccounts(await all<Account>('accounts'))
+        await setBalance({ ...first, name: 'Efectivo', type: 'cash', mainAt: clock() }, s.cash, today)
+        const add = (name: string, type: Account['type'], initialCents: number | null) =>
+          initialCents === null ? null : put<Account>('accounts', { name, type, initialCents })
+        await add('Banco', 'bank', s.bank)
+        await add('Yape', 'wallet', s.wallet)
+        await add('Tarjeta de crédito', 'card', s.card === null ? null : -s.card)
       })
     },
 

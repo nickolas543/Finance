@@ -1,4 +1,4 @@
-import type { Bill, Category, Debt, DebtPayment, Movement } from '../domain/types'
+import type { Account, Bill, Category, Debt, DebtPayment, Movement, Transfer } from '../domain/types'
 import { debtBalance } from '../domain/debts'
 import type { Repo } from './repo'
 
@@ -15,12 +15,14 @@ export function csvCell(v: string | number): string {
 export async function exportCsv(repo: Repo): Promise<string> {
   const cats = new Map((await repo.all<Category>('categories', { includeDeleted: true })).map(c => [c.id, c.name]))
   const movs = (await repo.all<Movement>('movements')).sort((a, b) => a.date.localeCompare(b.date))
+  const accounts = new Map((await repo.all<Account>('accounts', { includeDeleted: true })).map(a => [a.id, a.name]))
   const pays = await repo.all<DebtPayment>('debtPayments')
   const rows: (string | number)[][] = [
-    ['Registro', 'Fecha', 'Tipo', 'Categoría', 'Descripción', 'Monto (S/)', 'Pendiente (S/)'],
-    ...movs.map(m => ['Movimiento', m.date, m.kind === 'income' ? 'Ingreso' : 'Gasto', cats.get(m.categoryId) ?? '', m.description, soles(m.amountCents), '']),
-    ...(await repo.all<Debt>('debts')).map(d => ['Deuda', d.startDate, d.direction === 'i_owe' ? 'Debo' : 'Me deben', '', d.counterparty, soles(d.originalCents), soles(debtBalance(d, pays))]),
-    ...(await repo.all<Bill>('bills')).map(b => ['Pago programado', b.dueDate, b.status === 'paid' ? 'Pagado' : 'Pendiente', cats.get(b.categoryId) ?? '', b.concept, soles(b.amountCents), '']),
+    ['Registro', 'Fecha', 'Tipo', 'Categoría', 'Descripción', 'Monto (S/)', 'Pendiente (S/)', 'Cuenta'],
+    ...movs.map(m => ['Movimiento', m.date, m.kind === 'income' ? 'Ingreso' : 'Gasto', cats.get(m.categoryId) ?? '', m.description, soles(m.amountCents), '', accounts.get(m.accountId) ?? '']),
+    ...(await repo.all<Transfer>('transfers')).map(t => ['Pase entre cuentas', t.date, '', '', `A ${accounts.get(t.toAccountId) ?? ''}`, soles(t.amountCents), '', accounts.get(t.fromAccountId) ?? '']),
+    ...(await repo.all<Debt>('debts')).map(d => ['Deuda', d.startDate, d.direction === 'i_owe' ? 'Debo' : 'Me deben', '', d.counterparty, soles(d.originalCents), soles(debtBalance(d, pays)), '']),
+    ...(await repo.all<Bill>('bills')).map(b => ['Pago programado', b.dueDate, b.status === 'paid' ? 'Pagado' : 'Pendiente', cats.get(b.categoryId) ?? '', b.concept, soles(b.amountCents), '', '']),
   ]
   // BOM para que Excel reconozca las tildes.
   return '\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n')

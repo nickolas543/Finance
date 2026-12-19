@@ -3,6 +3,7 @@ import { debtBalance, debtProgressPct, debtStatus, totalDebt } from '../../domai
 import { parseAmountToCents } from '../../domain/money'
 import type { Debt, DebtPayment } from '../../domain/types'
 import { useApp, useRows } from '../AppContext'
+import { AccountField } from '../components/AccountField'
 import { Money } from '../components/Money'
 import { Icon } from '../components/Icon'
 
@@ -55,6 +56,7 @@ function DebtCard({ d, pays }: { d: Debt; pays: DebtPayment[] }) {
   const [paying, setPaying] = useState(false)
   const [amount, setAmount] = useState('')
   const [date, setDate] = useState(today())
+  const [accountId, setAccountId] = useState<string>()
   const [showPays, setShowPays] = useState(false)
   const status = debtStatus(d, pays, today())
   const pct = debtProgressPct(d, pays)
@@ -64,7 +66,7 @@ function DebtCard({ d, pays }: { d: Debt; pays: DebtPayment[] }) {
   async function pay(e: FormEvent) {
     e.preventDefault()
     if (!cents) return
-    await repo.addDebtPayment(d.id, cents, date)
+    await repo.addDebtPayment(d.id, cents, date, accountId)
     setPaying(false)
     setAmount('')
   }
@@ -94,6 +96,7 @@ function DebtCard({ d, pays }: { d: Debt; pays: DebtPayment[] }) {
             <label className="field grow"><span>Monto del abono</span><input className="input" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} autoFocus /></label>
             <label className="field grow"><span>Fecha</span><input className="input" type="date" value={date} onChange={e => setDate(e.target.value || date)} /></label>
           </div>
+          <AccountField label={d.direction === 'i_owe' ? 'Pagaste con' : 'Entró a'} value={accountId} onChange={setAccountId} />
           <div className="actions">
             <button type="submit" className="btn btn--primary" disabled={!cents}>Guardar abono</button>
             <button type="button" className="btn" onClick={() => setPaying(false)}>Cancelar</button>

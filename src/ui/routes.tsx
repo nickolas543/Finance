@@ -7,6 +7,7 @@ import { QuickEntry, type RemoteParse } from './screens/QuickEntry'
 // Inicio y Registrar van en el paquete principal; el resto se carga al abrirlo.
 const Movements = lazy(() => import('./screens/Movements').then(m => ({ default: m.Movements })))
 const Stats = lazy(() => import('./screens/Stats').then(m => ({ default: m.Stats })))
+const Accounts = lazy(() => import('./screens/Accounts').then(m => ({ default: m.Accounts })))
 const Budgets = lazy(() => import('./screens/Budgets').then(m => ({ default: m.Budgets })))
 const Debts = lazy(() => import('./screens/Debts').then(m => ({ default: m.Debts })))
 const Bills = lazy(() => import('./screens/Bills').then(m => ({ default: m.Bills })))
@@ -21,6 +22,7 @@ export const appRoutes = (remoteParse?: RemoteParse) => (
     <Route path="rapido" element={<QuickEntry remoteParse={remoteParse} />} />
     <Route path="movimientos" element={page(<Movements />)} />
     <Route path="estadisticas" element={page(<Stats />)} />
+    <Route path="cuentas" element={page(<Accounts />)} />
     <Route path="presupuesto" element={page(<Budgets />)} />
     <Route path="deudas" element={page(<Debts />)} />
     <Route path="pagos" element={page(<Bills />)} />

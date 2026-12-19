@@ -1,7 +1,7 @@
 import { FinanzasDB } from './db'
 import { createRepo } from './repo'
 import { adoptHousehold, createSync, dedupeCategories, fromRemote, mergeRemote, toRemote, type RemoteStore } from './sync'
-import type { Category, Movement } from '../domain/types'
+import type { Account, Category, Movement, Transfer } from '../domain/types'
 
 const ent = (id: string, updatedAt: string, extra: object = {}) => ({
   id, householdId: 'h1', createdAt: '2026-01-01T00:00:00.000Z', updatedAt, deletedAt: null, ...extra,
@@ -145,4 +145,19 @@ test('el presupuesto de una categoría llega al otro equipo, y quitarlo también
   await createSync(a.db, remote).syncOnce()
   await createSync(b.db, remote).syncOnce()
   expect(await onB()).toBeNull()
+})
+
+test('los pases y la cuenta principal llegan al otro equipo', async () => {
+  const remote = fakeRemote()
+  const [a, b] = [await device('a'), await device('b')]
+  await b.db.accounts.clear()
+  await a.repo.startAccounts({ cash: 100, bank: 5000, wallet: null, card: null }, '2026-12-17')
+  const [efectivo, banco] = ['Efectivo', 'Banco']
+  const on = async (d: typeof a, n: string) => (await d.repo.all<Account>('accounts')).find(x => x.name === n)!
+  await a.repo.put<Account>('accounts', { ...(await on(a, banco)), mainAt: '2026-12-17T15:00:00.000Z' })
+  await a.repo.put<Transfer>('transfers', { fromAccountId: (await on(a, banco)).id, toAccountId: (await on(a, efectivo)).id, amountCents: 200, date: '2026-12-17' })
+  await createSync(a.db, remote).syncOnce()
+  await createSync(b.db, remote).syncOnce()
+  expect((await on(b, banco)).mainAt).toBe('2026-12-17T15:00:00.000Z')
+  expect(await b.repo.all<Transfer>('transfers')).toMatchObject([{ amountCents: 200, fromAccountId: (await on(a, banco)).id }])
 })
