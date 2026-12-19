@@ -16,30 +16,30 @@ function CategoryItem({ c }: { c: Category }) {
   const { repo } = useApp()
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(c.name)
-  const [icon, setIcon] = useState(c.icon)
 
   async function save(e: FormEvent) {
     e.preventDefault()
     if (!name.trim()) return
-    await repo.put<Category>('categories', { ...c, name: name.trim(), icon: icon || c.icon })
+    await repo.put<Category>('categories', { ...c, name: name.trim() })
     setEditing(false)
   }
 
   return (
     <li aria-label={c.name}>
       {editing ? (
-        <form onSubmit={save} className="row grow">
-          <label className="field" style={{ width: '4rem', margin: 0 }}><span className="sr-only">Ícono</span><input className="input" value={icon} onChange={e => setIcon(e.target.value)} /></label>
-          <label className="field grow" style={{ margin: 0 }}><span className="sr-only">Nombre</span><input className="input" value={name} onChange={e => setName(e.target.value)} autoFocus /></label>
-          <button type="submit" className="btn btn--small btn--primary">Listo</button>
+        <form onSubmit={save} className="cat-edit">
+          <label className="field" style={{ margin: 0 }}><span className="sr-only">Nombre</span><input className="input" value={name} onChange={e => setName(e.target.value)} autoFocus /></label>
+          <div className="actions">
+            <button type="submit" className="btn btn--small btn--primary">Guardar</button>
+            <button type="button" className="btn btn--small" onClick={() => { setName(c.name); setEditing(false) }}>Cancelar</button>
+            {!c.system && <button type="button" className="btn btn--small btn--danger" onClick={() => void repo.softDelete('categories', c.id)}>Eliminar</button>}
+          </div>
         </form>
       ) : (
         <>
-          <span className="list__icon" aria-hidden="true">{c.icon}</span>
           <span className="dot" style={{ background: c.color }} />
           <span className="list__main">{c.name}</span>
-          <button type="button" className="btn btn--small" onClick={() => setEditing(true)}>Renombrar</button>
-          {!c.system && <button type="button" className="btn btn--small btn--danger" onClick={() => void repo.softDelete('categories', c.id)}>Eliminar</button>}
+          <button type="button" className="btn btn--small" onClick={() => setEditing(true)}>Editar</button>
         </>
       )}
     </li>
@@ -55,7 +55,7 @@ function Categories() {
   async function add(e: FormEvent) {
     e.preventDefault()
     if (!name.trim()) return
-    await repo.put<Category>('categories', { name: name.trim(), icon: '🏷️', color: COLORS[cats.length % COLORS.length], kind, keywords: [] })
+    await repo.put<Category>('categories', { name: name.trim(), icon: '•', color: COLORS[cats.length % COLORS.length], kind, keywords: [] })
     setName('')
   }
 

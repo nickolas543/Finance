@@ -44,7 +44,7 @@ function Editor({ m, cats, onClose }: { m: Movement; cats: Category[]; onClose: 
         <span>Categoría del movimiento</span>
         <select className="input" value={categoryId} onChange={e => setCategoryId(e.target.value)}>
           {cats.filter(c => c.kind === m.kind).map(c => (
-            <option key={c.id} value={c.id}>{c.icon} {c.name}</option>
+            <option key={c.id} value={c.id}>{c.name}</option>
           ))}
         </select>
       </label>
@@ -119,7 +119,7 @@ export function Movements() {
           <select className="input" value={catId} onChange={e => setCatId(e.target.value)}>
             <option value="">Todas</option>
             {cats.map(c => (
-              <option key={c.id} value={c.id}>{c.icon} {c.name}</option>
+              <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </select>
         </label>
@@ -134,7 +134,7 @@ export function Movements() {
               const c = catById.get(m.categoryId)
               return (
                 <li key={m.id}>
-                  <span className="list__icon" aria-hidden="true">{c?.icon}</span>
+                  <span className="dot" style={{ background: c?.color }} />
                   <div className="list__main">
                     <p className="list__title">{m.description || c?.name}</p>
                     <p className="list__sub">{m.date} · {c?.name}</p>

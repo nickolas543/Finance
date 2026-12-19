@@ -50,7 +50,7 @@ function NewBillForm({ cats, onDone }: { cats: Category[]; onDone: () => void })
         <label className="field grow">
           <span>Categoría</span>
           <select className="input" value={categoryId} onChange={e => setCategoryId(e.target.value)}>
-            {expense.map(c => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
+            {expense.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </label>
         <label className="field grow">
@@ -147,14 +147,16 @@ export function Bills() {
             {pending.length === 0 ? <p className="empty">No hay pagos pendientes.</p> : (
               <ul className="list" aria-label="Pagos pendientes">
                 {pending.map(b => (
-                  <li key={b.id} className={isOverdue(b, t) ? 'overdue' : ''}>
+                  <li key={b.id} className={`list__stack${isOverdue(b, t) ? ' overdue' : ''}`}>
                     <div className="list__main">
                       <p className="list__title">{b.concept}</p>
                       <p className="list__sub">{dueText(b, t)}{b.recurrence !== 'none' && ' · se repite'}</p>
                     </div>
                     <span className="list__amount"><Money cents={b.amountCents} /></span>
+                    <div className="actions">
                     <button type="button" className="btn btn--small btn--primary" onClick={() => void repo.payBill(b.id, t)}>Marcar pagado</button>
                     <button type="button" className="btn btn--small" aria-label={`Eliminar ${b.concept}`} onClick={() => void repo.softDelete('bills', b.id)}>Eliminar</button>
+                    </div>
                   </li>
                 ))}
               </ul>

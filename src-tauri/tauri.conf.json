@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Finance",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "identifier": "pe.finanzasclaras.app",
   "build": {
     "frontendDist": "../dist",

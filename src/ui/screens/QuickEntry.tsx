@@ -161,7 +161,7 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
           <div className="chips" style={{ marginBottom: '1rem' }}>
             {kindCats.map(c => (
               <button key={c.id} type="button" className="chip" aria-pressed={c.id === draft.categoryId} onClick={() => setDraft({ ...draft, categoryId: c.id })}>
-                {c.icon} {c.name}
+                {c.name}
               </button>
             ))}
           </div>

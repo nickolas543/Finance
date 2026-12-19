@@ -26,7 +26,8 @@ export async function seedHeavyScenario(page: Page) {
     }
     const cats = (await repo.all('categories')).filter(c => c.kind === 'expense')
     const acc = (await repo.all('accounts'))[0].id
-    await repo.put('movements', { kind: 'income', amountCents: 520000, date: t, categoryId: (await repo.all('categories')).find(c => c.kind === 'income')!.id, accountId: acc, description: 'Sueldo', rawText: null, source: 'form', debtPaymentId: null, billId: null })
+    for (const inc of (await repo.all('categories')).filter(c => c.kind === 'income'))
+      await repo.put('movements', { kind: 'income', amountCents: 520000, date: t, categoryId: inc.id, accountId: acc, description: 'Sueldo', rawText: null, source: 'form', debtPaymentId: null, billId: null })
     let i = 1
     for (const c of cats) {
       await repo.put('movements', { kind: 'expense', amountCents: 10000 * i++, date: t, categoryId: c.id, accountId: acc, description: c.name, rawText: null, source: 'form', debtPaymentId: null, billId: null })

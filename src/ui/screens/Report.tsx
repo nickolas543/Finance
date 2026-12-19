@@ -1,17 +1,21 @@
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
-import { daysBetween, periodLabel, periodOf, type Period } from '../../domain/dates'
+import { daysBetween, periodLabel, periodOf, periodRange, type Period } from '../../domain/dates'
 import { debtBalance, debtProgressPct } from '../../domain/debts'
 import { formatPEN } from '../../domain/money'
+import { debtAsOf, indicators, previousIndicators, reportColumns, reportRows, type Indicators, type ReportRow } from '../../domain/report'
+import { periodSummary } from '../../domain/stats'
 import { useApp } from '../AppContext'
-import { BarChart6 } from '../components/BarChart6'
-import { CategoryTable } from '../components/CategoryTable'
-import { PieChart } from '../components/PieChart'
-import { Icon, Mark } from '../components/Icon'
+import { Icon, Mark, type IconName } from '../components/Icon'
+import { BalanceChart, Donut, TrendChart } from '../components/ReportCharts'
 import { useFinance } from '../hooks/useFinance'
 import { printPage } from '../printPage'
 import '../styles/print.css'
 
-export const REPORT_LIMITS = { categories: 8, debts: 5, bills: 6 }
+/** Topes para que todo quepa siempre en una sola hoja A4. */
+export const REPORT_LIMITS = { expenses: 6, incomes: 3, debts: 3, bills: 5 }
+/** 210 mm a 96 ppp. */
+const SHEET_PX = 794
 
 /** "2026-12" → mes, "2026-T4" → trimestre, "2026" → año. */
 export function parsePeriodParam(s: string | null): Period | null {
@@ -31,20 +35,129 @@ function toParam(p: Period): string {
   return `${p.year}`
 }
 
+const COLUMN_NAMES: Record<Period['kind'], [prev: string, cur: string]> = {
+  month: ['Mes anterior', 'Este mes'],
+  quarter: ['Trim. anterior', 'Este trim.'],
+  year: ['Año anterior', 'Este año'],
+}
+
+const amount = (cents: number) => (cents === 0 ? '—' : formatPEN(cents))
+const percent = (n: number | null) => (n === null ? '—' : `${n} %`)
+
+/** Reduce la hoja para que entre completa en la pantalla (al imprimir vuelve a su tamaño real). */
+function useFit() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [fit, setFit] = useState(1)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => setFit(Math.min(1, el.clientWidth / SHEET_PX)))
+    ro.observe(el)
+    return () => ro.disconnect()
+  })
+  return { ref, fit }
+}
+
+function Ribbon({ icon, children, aside }: { icon: IconName; children: ReactNode; aside?: string }) {
+  return (
+    <div className="rp-ribbon">
+      <span className="rp-ribbon__icon"><Icon name={icon} size={17} /></span>
+      <h2>{children}</h2>
+      {aside && <p>{aside}</p>}
+    </div>
+  )
+}
+
+function Group({ title, rows, total, width, last }: { title: string; rows: ReportRow[]; total: string; width: number; last: (c: number[]) => ReactNode }) {
+  const sums = Array.from({ length: width }, (_, i) => rows.reduce((a, r) => a + r.cents[i], 0))
+  return (
+    <>
+      <tr className="rp-group"><th scope="rowgroup">{title}</th><td colSpan={width + 1} /></tr>
+      {rows.map(r => (
+        <tr key={r.id}><td>{r.name}</td>{r.cents.map((c, i) => <td key={i}>{amount(c)}</td>)}<td>{last(r.cents)}</td></tr>
+      ))}
+      <tr className="rp-total"><th scope="row">{total}</th>{sums.map((c, i) => <td key={i}>{formatPEN(c)}</td>)}<td>{last(sums)}</td></tr>
+    </>
+  )
+}
+
+function Cover() {
+  return (
+    <svg width="104" height="62" viewBox="0 0 104 62" fill="none" aria-hidden="true">
+      <rect x="1" y="11" width="36" height="46" rx="2" fill="#dfe8f8" />
+      <path d="M7 19h14M7 24h20M7 29h17" stroke="#7b94c2" strokeWidth="2" />
+      <path d="M9 51V42M15 51V37M21 51V44M27 51V34" stroke="#2d6cdf" strokeWidth="3.5" />
+      <rect x="31" y="3" width="44" height="55" rx="2" fill="#fff" />
+      <path d="m37 22 9-7 8 5 14-11" stroke="#2d6cdf" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx="46" cy="41" r="8" stroke="#0b2552" strokeWidth="5" /><path d="M46 33a8 8 0 0 1 8 8" stroke="#86a8e0" strokeWidth="5" />
+      <path d="M60 36h10M60 41h10M60 46h7" stroke="#b4c2da" strokeWidth="2" />
+      <circle cx="84" cy="41" r="11" fill="#86a8e0" fillOpacity=".3" stroke="#fff" strokeWidth="3" /><path d="m92 49 9 9" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 export function Report() {
   const { today } = useApp()
   const [params, setParams] = useSearchParams()
   const period = parsePeriodParam(params.get('periodo')) ?? periodOf(today(), 'month')
-  const f = useFinance(period, { maxRows: REPORT_LIMITS.categories })
+  const f = useFinance(period, { maxRows: REPORT_LIMITS.expenses })
+  const { ref, fit } = useFit()
+  const [zoomed, setZoomed] = useState(false)
   if (!f) return <p className="loading">Cargando…</p>
 
   const t = today()
-  const openDebts = f.debts.filter(d => debtBalance(d, f.pays) > 0).sort((a, b) => debtBalance(b, f.pays) - debtBalance(a, f.pays))
-  const bills = f.upcoming.slice(0, REPORT_LIMITS.bills)
   const set = (p: Period) => setParams({ periodo: toParam(p) })
+  const monthly = period.kind === 'month'
+  const [prevName, curName] = COLUMN_NAMES[period.kind]
+
+  const cols = reportColumns(period)
+  const incomes = reportRows(f.movements, f.cats, cols, 'income', REPORT_LIMITS.incomes)
+  const expenses = reportRows(f.movements, f.cats, cols, 'expense', REPORT_LIMITS.expenses)
+  const balances = cols.map(c => periodSummary(f.movements, c.period).balanceCents)
+  const debtEnd = cols.map(c => {
+    const r = periodRange(c.period)
+    return r.from > t ? null : debtAsOf(f.debts, f.pays, r.to < t ? r.to : t)
+  })
+  // Última columna: cambio frente al mes anterior, o el total en trimestre y año.
+  const last = (c: number[]) => {
+    if (!monthly) return formatPEN(c.reduce((a, b) => a + b, 0))
+    const [a, b] = c.slice(-2)
+    if (a <= 0) return '—'
+    const change = Math.round(((b - a) / a) * 100)
+    return `${change > 0 ? '+' : change < 0 ? '−' : ''}${Math.abs(change)} %`
+  }
+
+  const cur = indicators(f.movements, f.debts, f.pays, period, t)
+  const prev = previousIndicators(f.movements, f.debts, f.pays, period, t)
+  const max = Math.max(cur.incomeCents, cur.expenseCents, prev.incomeCents, prev.expenseCents)
+  const ratios: [string, (i: Indicators) => string][] = [
+    ['Gasto sobre ingresos', i => percent(i.spentPct)],
+    ['Saldo sobre ingresos', i => percent(i.savedPct)],
+    ['Gasto por día', i => formatPEN(i.perDayCents)],
+    ['Saldo', i => formatPEN(i.balanceCents)],
+    ['Deuda pendiente', i => formatPEN(i.debtCents)],
+  ]
+
+  const openDebts = f.debts.filter(d => d.direction === 'i_owe' && debtBalance(d, f.pays) > 0).sort((a, b) => debtBalance(b, f.pays) - debtBalance(a, f.pays))
+  const shownDebts = openDebts.slice(0, REPORT_LIMITS.debts)
+  // Composición de la deuda al cierre del periodo, para que cuadre con la tabla.
+  const end = periodRange(period).to
+  const owed = f.debts
+    .map(d => ({ name: d.counterparty, cents: debtAsOf([d], f.pays, end < t ? end : t) }))
+    .filter(d => d.cents > 0)
+    .sort((a, b) => b.cents - a.cents)
+  const restCents = owed.slice(REPORT_LIMITS.debts).reduce((a, d) => a + d.cents, 0)
+  const debtSlices = [...owed.slice(0, REPORT_LIMITS.debts), ...(restCents ? [{ name: 'Otras', cents: restCents }] : [])]
+  const incomeSlices = reportRows(f.movements, f.cats, [{ label: '', period }], 'income', 5).map(r => ({ name: r.name, cents: r.cents[0] }))
+  const bills = f.upcoming.slice(0, REPORT_LIMITS.bills)
+  const trend = f.monthly.map(m => {
+    const { incomeCents, expenseCents } = periodSummary(f.movements, m.period)
+    return { period: m.period, incomeCents, expenseCents }
+  })
 
   return (
     <section>
+      <h1 className="no-print">Reporte</h1>
       <div className="report-tools no-print">
         <label className="field">
           <span>Tipo de reporte</span>
@@ -75,87 +188,91 @@ export function Report() {
           </label>
         )}
         <button type="button" className="btn btn--primary" onClick={() => printPage(`Finance ${toParam(period)}`)}><Icon name="print" size={20} /> Imprimir o guardar PDF</button>
+        {fit < 1 && <button type="button" className="btn" aria-pressed={zoomed} onClick={() => setZoomed(z => !z)}>{zoomed ? 'Ver hoja completa' : 'Ampliar'}</button>}
       </div>
 
-      <div className="sheet-wrap">
-        <article className="sheet">
-          <header className="sheet__head">
-            <div className="sheet__brand"><Mark size={26} /> Finance</div>
-            <div className="sheet__title">
-              <h1>Finanzas de la casa</h1>
-              <p><span className="cap">{periodLabel(period)}</span> · emitido el {t.split('-').reverse().join('/')}</p>
+      <div className="sheet-wrap" ref={ref}>
+        <article className="sheet" style={{ zoom: zoomed ? 1 : fit }}>
+          <header className="rp-head">
+            <div className="rp-head__text">
+              <p className="rp-brand"><Mark size={20} /> Finance</p>
+              <h2>Finanzas de la casa</h2>
+              <p>{f.sentences.join(' ')}</p>
+            </div>
+            <div className="rp-head__cover">
+              <Cover />
+              <b>{periodLabel(period)}</b>
+              <span>Emitido el {t.split('-').reverse().join('/')}</span>
             </div>
           </header>
 
-          <div className="sheet__kpis">
-            <div className="sheet__kpi"><p>Ingresos</p><b>{formatPEN(f.summary.incomeCents)}</b></div>
-            <div className="sheet__kpi"><p>Gastos</p><b>{formatPEN(f.summary.expenseCents)}</b></div>
-            <div className="sheet__kpi sheet__kpi--main" aria-label="Saldo"><p>Saldo</p><b className={f.summary.balanceCents < 0 ? 'neg' : 'pos'}>{formatPEN(f.summary.balanceCents)}</b></div>
-            <div className="sheet__kpi"><p>Deuda total</p><b>{formatPEN(f.debt.iOweCents)}</b></div>
-          </div>
-
-          <section style={{ marginBottom: '5mm' }}>
-            <h2>Gastos por categoría</h2>
-            {f.rows.length === 0 ? <p>Sin gastos en este periodo.</p> : (
-              <div className="sheet__cats">
-                <PieChart rows={f.rows} size={165} animate={false} />
-                <CategoryTable rows={f.rows} totalCents={f.summary.expenseCents} />
-              </div>
-            )}
+          <section>
+            <Ribbon icon="list">Balance</Ribbon>
+            <table className="rp-table" aria-label="Balance">
+              <thead><tr><th scope="col">Concepto</th>{cols.map(c => <th scope="col" key={c.label}>{c.label}</th>)}<th scope="col">{monthly ? 'Cambio' : 'Total'}</th></tr></thead>
+              <tbody>
+                <Group title="Ingresos" rows={incomes} total="Total de ingresos" width={cols.length} last={last} />
+                <Group title="Gastos" rows={expenses} total="Total de gastos" width={cols.length} last={last} />
+                <tr className="rp-result"><th scope="row">Saldo</th>{balances.map((c, i) => <td key={i} className={c < 0 ? 'neg' : undefined}>{formatPEN(c)}</td>)}<td>{monthly ? '' : formatPEN(balances.reduce((a, b) => a + b, 0))}</td></tr>
+                <tr className="rp-total"><th scope="row">Deuda pendiente al cierre</th>{debtEnd.map((c, i) => <td key={i}>{c === null ? '—' : formatPEN(c)}</td>)}<td /></tr>
+              </tbody>
+            </table>
           </section>
 
-          <div className="sheet__row">
-            <section>
-              <h2>Gastos de los últimos 6 meses (S/)</h2>
-              <BarChart6 data={f.monthly} width={330} height={150} animate={false} />
-            </section>
-            <section>
-              <h2>Deudas</h2>
-              {openDebts.length === 0 ? <p>Sin deudas pendientes.</p> : (
-                <table className="mini">
-                  <tbody>
-                    {openDebts.slice(0, REPORT_LIMITS.debts).map(d => (
-                      <tr key={d.id}>
-                        <td>{d.counterparty}{d.direction === 'owed_to_me' && ' (me debe)'}</td>
-                        <td className="r">{formatPEN(debtBalance(d, f.pays))}</td>
-                        <td className="r">{debtProgressPct(d, f.pays)} % pagado</td>
-                      </tr>
-                    ))}
-                    {openDebts.length > REPORT_LIMITS.debts && (
-                      <tr><td colSpan={3}>y {openDebts.length - REPORT_LIMITS.debts} más…</td></tr>
-                    )}
-                  </tbody>
+          <section>
+            <Ribbon icon="chart" aside={periodLabel(period)}>Análisis</Ribbon>
+            <div className="rp-panel rp-cols rp-cols--analysis">
+              <div><h3>{prevName} (S/)</h3><BalanceChart {...prev} maxCents={max} /></div>
+              <div><h3>{curName} (S/)</h3><BalanceChart {...cur} maxCents={max} /></div>
+              <div>
+                <h3>Indicadores importantes</h3>
+                <table className="rp-table" aria-label="Indicadores">
+                  <thead><tr><th scope="col">Indicador</th><th scope="col">{prevName}</th><th scope="col">{curName}</th></tr></thead>
+                  <tbody>{ratios.map(([name, get]) => <tr key={name}><td>{name}</td><td>{get(prev)}</td><td>{get(cur)}</td></tr>)}</tbody>
                 </table>
-              )}
-            </section>
-          </div>
+              </div>
+            </div>
+          </section>
 
-          <div className="sheet__row">
+          <section>
+            <Ribbon icon="card">Composición</Ribbon>
+            <div className="rp-panel rp-cols">
+              <div><h3>Gastos por categoría (S/)</h3><Donut slices={f.rows} empty="Sin gastos en este periodo." /></div>
+              <div><h3>Ingresos por fuente (S/)</h3><Donut slices={incomeSlices} empty="Sin ingresos en este periodo." /></div>
+              <div><h3>Deudas por acreedor (S/)</h3><Donut slices={debtSlices} empty="Sin deudas pendientes." /></div>
+            </div>
+          </section>
+
+          <div className="rp-bottom">
             <section>
-              <h2>Próximos pagos</h2>
-              {bills.length === 0 ? <p>No hay pagos en los próximos 30 días.</p> : (
-                <table className="mini">
-                  <tbody>
-                    {bills.map(b => {
-                      const d = daysBetween(t, b.dueDate)
-                      return (
-                        <tr key={b.id}>
-                          <td>{b.concept}</td>
-                          <td className={d < 0 ? 'neg' : undefined}>{d < 0 ? 'Vencido' : b.dueDate.split('-').reverse().join('/')}</td>
-                          <td className="r">{formatPEN(b.amountCents)}</td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              )}
+              <Ribbon icon="calendar">Deudas y pagos</Ribbon>
+              <div className="rp-panel">
+                <h3>Avance de las deudas</h3>
+                {shownDebts.length === 0 ? <p className="rp-empty">Sin deudas pendientes.</p> : shownDebts.map(d => {
+                  const pct = debtProgressPct(d, f.pays)
+                  return (
+                    <div className="rp-debt" key={d.id}>
+                      <span>{d.counterparty}</span><i><b style={{ width: `${pct}%` }} /></i><em>{pct} % pagado</em>
+                    </div>
+                  )
+                })}
+                <h3>Próximos pagos</h3>
+                {bills.length === 0 ? <p className="rp-empty">No hay pagos en los próximos 30 días.</p> : (
+                  <table className="rp-table rp-table--plain" aria-label="Próximos pagos">
+                    <tbody>{bills.map(b => {
+                      const late = daysBetween(t, b.dueDate) < 0
+                      return <tr key={b.id}><td>{b.concept}</td><td className={late ? 'neg' : undefined}>{late ? 'Vencido' : b.dueDate.split('-').reverse().join('/')}</td><td>{formatPEN(b.amountCents)}</td></tr>
+                    })}</tbody>
+                  </table>
+                )}
+              </div>
             </section>
             <section>
-              <h2>Resumen</h2>
-              <ul className="summary">{f.sentences.map(s => <li key={s}>{s}</li>)}</ul>
+              <Ribbon icon="chart">Tendencia de 6 meses</Ribbon>
+              <div className="rp-panel"><h3>Ingresos y gastos (S/)</h3><TrendChart data={trend} /></div>
             </section>
           </div>
-          <p className="sheet__foot">Montos en soles (S/). Generado con Finance a partir de los registros del hogar.</p>
+          <p className="rp-foot">Montos en soles (S/). Generado con Finance a partir de los registros del hogar.</p>
         </article>
       </div>
     </section>

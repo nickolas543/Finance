@@ -27,4 +27,8 @@ try {
   & "$bt\apksigner.bat" verify $out
   if ($LASTEXITCODE) { throw 'La firma no se pudo verificar' }
   Write-Host "Listo: $out"
-} finally { Pop-Location }
+} finally {
+  # Cierra el proceso de Gradle que queda en segundo plano.
+  & "$root\src-tauri\gen\android\gradlew.bat" -p "$root\src-tauri\gen\android" --stop | Out-Null
+  Pop-Location
+}
