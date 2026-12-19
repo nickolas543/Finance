@@ -5,7 +5,7 @@ export type Access = { trialEndsAt: string; paidUntil: string | null }
 
 export type Plan = { kind: 'free' | 'trial' | 'paid' | 'expired'; until: ISODate; daysLeft: number }
 
-/** A partir de 2090 se considera una cuenta de cortesía, sin vencimiento. */
+/** A partir de 2090 la cuenta no vence: pago único (código de 100 años) o cortesía. */
 const FOREVER = '2090'
 
 export function planOf(a: Access, now = new Date()): Plan {

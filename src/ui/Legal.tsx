@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router'
 
 export const CONTACT_EMAIL = 'financee0611@gmail.com'
-const UPDATED = '18 de diciembre de 2026'
+const UPDATED = '19 de diciembre de 2026'
 
 export type LegalDoc = 'privacidad' | 'terminos'
 
@@ -50,9 +50,9 @@ function Terms() {
       <h2>Prueba y pago</h2>
       <ul>
         <li>La cuenta nueva tiene 30 días de prueba gratis. No pedimos tarjeta.</li>
-        <li>Para seguir registrando necesitas un código de activación. Te informaremos el precio y la duración antes de que pagues.</li>
-        <li>No hay cobros automáticos: el plan termina solo en su fecha.</li>
-        <li>Si vence, podrás ver, imprimir y descargar tus datos, pero no agregar ni cambiar registros.</li>
+        <li>Para seguir registrando haces un solo pago y recibes un código que activa tu cuenta sin fecha de vencimiento. Te informaremos el precio antes de que pagues.</li>
+        <li>No hay mensualidades ni cobros automáticos.</li>
+        <li>Si la prueba vence y no activas la cuenta, podrás ver, imprimir y descargar tus datos, pero no agregar ni cambiar registros.</li>
       </ul>
       <h2>Exactitud y avisos</h2>
       <p>Los cálculos dependen de lo que registras. Los avisos pueden fallar si el equipo está apagado, sin permisos o en ahorro de batería. Verifica siempre tus fechas de pago con quien te cobra.</p>

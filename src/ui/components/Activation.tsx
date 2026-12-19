@@ -17,7 +17,7 @@ export function ActivationForm() {
     try {
       await cloud!.redeem(code)
       setCode('')
-      setMsg('¡Listo! Tu plan quedó activado.')
+      setMsg('¡Listo! Finance quedó activado.')
     } catch (err) {
       setMsg(err instanceof Error && err.message.includes('invalid_code') ? 'Ese código no existe o ya se usó. Revísalo.' : 'No se pudo activar. Revisa tu conexión e inténtalo otra vez.')
     }
@@ -29,7 +29,7 @@ export function ActivationForm() {
       <label className="field"><span>Código de activación</span><input className="input" value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="ABCD-EFGH-JKLM" autoComplete="off" /></label>
       <p role="status" className="muted">{msg}</p>
       <button type="submit" className="btn btn--primary" disabled={busy || code.trim().length < 8}>{busy ? 'Activando…' : 'Activar'}</button>
-      <p className="muted" style={{ marginBottom: 0 }}>¿No tienes un código? Pídelo a <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
+      <p className="muted" style={{ marginBottom: 0 }}>Es un solo pago, sin mensualidades. Pide tu código a <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
     </form>
   )
 }
@@ -39,8 +39,8 @@ export function Activation({ onClose }: { onClose: () => void }) {
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label="Activa tu plan">
       <div className="card">
-        <h2>Activa tu plan para seguir registrando</h2>
-        <p>Este cambio no se guardó porque tu plan terminó. Tus datos están a salvo: puedes verlos, imprimirlos y descargarlos cuando quieras.</p>
+        <h2>Activa Finance para seguir registrando</h2>
+        <p>Este cambio no se guardó porque tu prueba terminó. Tus datos están a salvo: puedes verlos, imprimirlos y descargarlos cuando quieras.</p>
         <ActivationForm />
         <button type="button" className="btn btn--block" style={{ marginTop: '1rem' }} onClick={onClose}>Ahora no</button>
       </div>

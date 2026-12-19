@@ -157,7 +157,7 @@ function PlanCard() {
   if (!plan) return null
   const date = plan.until.split('-').reverse().join('/')
   const text = {
-    free: 'Cuenta de cortesía, sin vencimiento.',
+    free: 'Finance está activado, sin fecha de vencimiento.',
     trial: `Prueba gratis hasta el ${date} (${plan.daysLeft === 1 ? 'queda 1 día' : `quedan ${plan.daysLeft} días`}).`,
     paid: `Plan activo hasta el ${date}.`,
     expired: `Tu plan terminó el ${date}. Puedes ver, imprimir y descargar tus datos, pero no agregar nuevos.`,
