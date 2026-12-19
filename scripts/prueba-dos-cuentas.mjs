@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 const env = Object.fromEntries(readFileSync('.env.local', 'utf8').split(/\r?\n/).filter(l => l.includes('=')).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).replace(/^"|"$/g, '')]))
 const client = () => createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY, { auth: { persistSession: false } })
 const run = randomBytes(4).toString('hex')
-const TABLES = ['categories', 'accounts', 'movements', 'debts', 'debt_payments', 'bills', 'transfers']
+const TABLES = ['categories', 'accounts', 'movements', 'debts', 'debt_payments', 'bills', 'transfers', 'goals', 'goal_deposits']
 let failed = 0
 const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(`${ok ? 'OK   ' : 'FALLA'} ${name}${ok ? '' : ' ' + extra}`) }
 const must = ({ data, error }) => { if (error) throw new Error(error.code ? `${error.code}: ${error.message}` : error.message); return data }
@@ -33,6 +33,8 @@ const rowsFor = h => {
     debt_payments: { ...base(h), debt_id: x, amount_cents: 100, date: '2026-12-18', account_id: x },
     bills: { ...base(h), concept: 'Luz', amount_cents: 100, category_id: x, due_date: '2026-12-20', recurrence: 'none', anchor_day: 20, status: 'pending' },
     transfers: { ...base(h), from_account_id: x, to_account_id: randomUUID(), amount_cents: 100, date: '2026-12-18' },
+    goals: { ...base(h), name: 'Universidad', target_cents: 300000, due_date: '2027-03-15' },
+    goal_deposits: { ...base(h), goal_id: x, amount_cents: 100, date: '2026-12-18' },
   }
 }
 

@@ -14,12 +14,12 @@ type Props = {
 
 /** "¿Cuánto puedo gastar?": lo que se tiene menos lo que falta pagar este mes, con la cuenta a la vista. */
 export function SpendableCard({ data, haveCents, fromAccounts, cardDebtCents }: Props) {
-  const { freeCents, perDayCents, daysLeft, until, bills, debts, nextMonthCents } = data
+  const { freeCents, perDayCents, daysLeft, until, bills, debts, goalsCents, nextMonthCents } = data
   const [, m, d] = until.split('-').map(Number)
   const short = freeCents < 0
   return (
     <div className="card" aria-label="Cuánto puedes gastar">
-      <h2>{short ? 'Te falta para los pagos de este mes' : 'Puedes gastar'}</h2>
+      <h2>{short ? (goalsCents > 0 ? 'Te falta para tus pagos y metas' : 'Te falta para los pagos de este mes') : 'Puedes gastar'}</h2>
       <p className={`budget__total${short ? ' neg' : ''}`}><Money cents={Math.abs(freeCents)} /></p>
       {freeCents > 0 && (
         <p className="spend__day">
@@ -38,6 +38,7 @@ export function SpendableCard({ data, haveCents, fromAccounts, cardDebtCents }: 
             <dd>−<Money cents={debts.cents} /></dd>
           </div>
         )}
+        {goalsCents > 0 && <div><dt><Link to="/metas">Separado para metas</Link></dt><dd>−<Money cents={goalsCents} /></dd></div>}
       </dl>
       {nextMonthCents > 0 && <p className="level--near spend__note">Guarda {formatPEN(nextMonthCents)}: vencen en los primeros días del próximo mes.</p>}
       {cardDebtCents > 0 && <p className="list__sub spend__note">No descuenta los {formatPEN(cardDebtCents)} que debes en tarjetas de crédito.</p>}

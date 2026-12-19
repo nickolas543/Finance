@@ -8,10 +8,11 @@ Lo que la separa de una hoja de Excel: se registra escribiendo o dictando una fr
 
 - **Caja rápida** (texto o micrófono). Un intérprete local entiende montos, números en palabras, fechas ("ayer", "el lunes", "12/11") y categorías. Si no está seguro y hay nube, pregunta a Claude Haiku.
 - **Inicio**: lo que entró, lo que salió, lo que queda, el mayor gasto y los pagos que se acercan.
-- **Cuánto puedo gastar**: lo que tienes menos los pagos y deudas que faltan este mes, y cuánto toca por día.
+- **Cuánto puedo gastar**: lo que tienes menos los pagos y deudas que faltan este mes y lo separado para metas, y cuánto toca por día.
 - **Movimientos**: buscar, filtrar, editar y una papelera de 30 días.
 - **Estadísticas**: torta por categoría con porcentajes que suman 100, comparación con el período anterior y barras de 6 meses.
 - **Cuentas**: saldo de efectivo, banco, Yape y tarjeta de crédito, pases entre ellas y corrección en un toque. "50 en comida con Yape" baja el saldo de Yape.
+- **Metas de ahorro**: cuánto separar al mes para llegar a tiempo; lo separado sigue en tus cuentas, pero no cuenta en "Puedes gastar".
 - **Presupuesto**: límite mensual por categoría, con lo que queda y avisos al 80 % y al pasarse.
 - **Deudas**: lo que debes y lo que te deben, con abonos y avance.
 - **Pagos fijos**: pensiones, universidad, celulares y servicios, con calendario, repetición mensual y avisos.

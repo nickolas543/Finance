@@ -17,7 +17,7 @@ function Privacy() {
       <h2>Qué datos guardamos</h2>
       <ul>
         <li>Tu correo y tu contraseña. La contraseña se guarda cifrada y no podemos verla.</li>
-        <li>Lo que registras: ingresos, gastos, deudas, pagos, categorías, cuentas con sus saldos y las frases que escribes para registrarlos.</li>
+        <li>Lo que registras: ingresos, gastos, deudas, pagos, categorías, cuentas con sus saldos, metas de ahorro y las frases que escribes para registrarlos.</li>
         <li>Si activas los avisos en la versión web, la dirección técnica que tu navegador da para enviártelos.</li>
       </ul>
       <p>No pedimos tu DNI ni tus cuentas o claves de banco. No las escribas en las descripciones. Tu PIN se guarda con tu cuenta como una huella cifrada, no como los 4 números, para que no tengas que crearlo de nuevo.</p>

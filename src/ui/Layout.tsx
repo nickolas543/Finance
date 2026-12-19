@@ -15,6 +15,7 @@ const MAIN: Item[] = [
 export const MORE: Item[] = [
   { to: '/cuentas', label: 'Cuentas', icon: 'wallet' },
   { to: '/presupuesto', label: 'Presupuesto', icon: 'budget' },
+  { to: '/metas', label: 'Metas', icon: 'goal' },
   { to: '/deudas', label: 'Deudas', icon: 'card' },
   { to: '/pagos', label: 'Pagos', icon: 'calendar' },
   { to: '/reporte', label: 'Reporte', icon: 'print' },

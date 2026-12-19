@@ -5,7 +5,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { execSync } from 'node:child_process'
 import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 
-const TABLES = ['households', 'household_members', 'categories', 'accounts', 'movements', 'debts', 'debt_payments', 'bills', 'transfers', 'activation_codes']
+const TABLES = ['households', 'household_members', 'categories', 'accounts', 'movements', 'debts', 'debt_payments', 'bills', 'transfers', 'goals', 'goal_deposits', 'activation_codes']
 const sql = `select json_build_object('users', (select coalesce(json_agg(json_build_object('id', id, 'email', email, 'created_at', created_at)), '[]') from auth.users), ${TABLES.map(t => `'${t}', (select coalesce(json_agg(t), '[]') from public.${t} t)`).join(', ')}) as data`
 const out = execSync(`npx supabase db query --remote --read-only "${sql}"`, { encoding: 'utf8', maxBuffer: 1 << 30, stdio: ['ignore', 'pipe', 'inherit'] })
 const data = JSON.parse(out.slice(out.indexOf('{'))).rows[0].data
@@ -19,7 +19,7 @@ writeFileSync(file, JSON.stringify(data))
 const db = new PGlite()
 await db.exec(`create schema auth; create table auth.users (id uuid primary key, email text, created_at timestamptz);
   create function auth.uid() returns uuid language sql as $$ select null::uuid $$; create role authenticated;`)
-for (const m of ['0001_init.sql', '0003_accounts.sql', '0004_budgets.sql', '0005_transfers.sql']) await db.exec(readFileSync(`supabase/migrations/${m}`, 'utf8'))
+for (const m of ['0001_init.sql', '0003_accounts.sql', '0004_budgets.sql', '0005_transfers.sql', '0006_goals.sql']) await db.exec(readFileSync(`supabase/migrations/${m}`, 'utf8'))
 const saved = JSON.parse(readFileSync(file, 'utf8'))
 await db.query('insert into auth.users select * from json_populate_recordset(null::auth.users, $1::json)', [JSON.stringify(saved.users)])
 for (const t of TABLES) {

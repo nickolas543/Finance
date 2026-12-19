@@ -9,7 +9,7 @@ import type { Account, Base, Bill, Category, DebtPayment, Movement, Transfer } f
 import { TABLES, type FinanzasDB, type Row, type TableName } from './db'
 import type { Repo } from './repo'
 
-export type RemoteTable = 'categories' | 'accounts' | 'movements' | 'debts' | 'debt_payments' | 'bills' | 'transfers'
+export type RemoteTable = 'categories' | 'accounts' | 'movements' | 'debts' | 'debt_payments' | 'bills' | 'transfers' | 'goals' | 'goal_deposits'
 type RemoteRow = Record<string, unknown>
 
 export interface RemoteStore {
@@ -18,9 +18,9 @@ export interface RemoteStore {
   pullSince(table: RemoteTable, householdId: string, since: string | null): Promise<RemoteRow[]>
 }
 
-export const remoteName = (t: TableName): RemoteTable => (t === 'debtPayments' ? 'debt_payments' : t)
-
 const toSnakeKey = (k: string) => k.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`)
+export const remoteName = (t: TableName) => toSnakeKey(t) as RemoteTable
+
 const toCamelKey = (k: string) => k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase())
 const TIMESTAMPS = new Set(['createdAt', 'updatedAt', 'deletedAt', 'mainAt'])
 
@@ -131,7 +131,7 @@ export async function adoptHousehold(db: FinanzasDB, remoteId: string): Promise<
   const linked = (await db.meta.get('linked'))?.value === true
   await db.meta.put({ key: 'linked', value: true })
   if (current === remoteId) return 'same'
-  const hasData = !linked && (await db.movements.count()) + (await db.debts.count()) + (await db.bills.count()) > 0
+  const hasData = !linked && (await db.movements.count()) + (await db.debts.count()) + (await db.bills.count()) + (await db.goals.count()) > 0
   await db.transaction('rw', [...TABLES.map(t => db.table(t)), db.meta], async () => {
     for (const t of TABLES) {
       if (hasData) await db.table(t).toCollection().modify({ householdId: remoteId, dirty: 1 })

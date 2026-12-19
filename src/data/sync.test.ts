@@ -1,7 +1,7 @@
 import { FinanzasDB } from './db'
 import { createRepo } from './repo'
 import { adoptHousehold, createSync, dedupeCategories, fromRemote, mergeRemote, toRemote, type RemoteStore } from './sync'
-import type { Account, Category, Movement, Transfer } from '../domain/types'
+import type { Account, Category, Goal, GoalDeposit, Movement, Transfer } from '../domain/types'
 
 const ent = (id: string, updatedAt: string, extra: object = {}) => ({
   id, householdId: 'h1', createdAt: '2026-01-01T00:00:00.000Z', updatedAt, deletedAt: null, ...extra,
@@ -160,4 +160,21 @@ test('los pases y la cuenta principal llegan al otro equipo', async () => {
   await createSync(b.db, remote).syncOnce()
   expect((await on(b, banco)).mainAt).toBe('2026-12-17T15:00:00.000Z')
   expect(await b.repo.all<Transfer>('transfers')).toMatchObject([{ amountCents: 200, fromAccountId: (await on(a, banco)).id }])
+})
+
+test('dos equipos aportan a la misma meta sin conexión y se suman los dos aportes', async () => {
+  const remote = fakeRemote()
+  const [a, b] = [await device('a'), await device('b')]
+  const [sa, sb] = [createSync(a.db, remote), createSync(b.db, remote)]
+  const g = await a.repo.put<Goal>('goals', { name: 'Universidad', targetCents: 300000, initialCents: 0, dueDate: '2027-03-15' })
+  await sa.syncOnce()
+  await sb.syncOnce()
+  for (const [d, amountCents] of [[a, 10000], [b, 20000]] as const) await d.repo.put<GoalDeposit>('goalDeposits', { goalId: g.id, amountCents, date: '2026-12-17' })
+  await sa.syncOnce()
+  await sb.syncOnce()
+  await sa.syncOnce()
+  for (const d of [a, b]) {
+    expect((await d.repo.all<GoalDeposit>('goalDeposits')).map(x => x.amountCents).sort()).toEqual([10000, 20000])
+    expect(await d.repo.all<Goal>('goals')).toMatchObject([{ name: 'Universidad', dueDate: '2027-03-15' }])
+  }
 })

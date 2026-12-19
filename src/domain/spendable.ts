@@ -14,6 +14,8 @@ export type Spendable = {
   until: ISODate
   bills: { cents: number; count: number }
   debts: { cents: number; count: number }
+  /** Lo apartado para metas de ahorro. */
+  goalsCents: number
   /** Pagos de los primeros días del mes siguiente; solo se calcula cerca de fin de mes. */
   nextMonthCents: number
 }
@@ -26,8 +28,8 @@ function dueUntil(b: Bill, limit: ISODate): ISODate[] {
   return out
 }
 
-/** Cuánto se puede gastar hasta fin de mes sin tocar lo que falta pagar. `haveCents` es lo que se tiene hoy. */
-export function spendable(haveCents: number, bills: readonly Bill[], debts: readonly Debt[], pays: readonly DebtPayment[], today: ISODate): Spendable {
+/** Cuánto se puede gastar hasta fin de mes sin tocar lo que falta pagar ni lo separado. `haveCents` es lo que se tiene hoy. */
+export function spendable(haveCents: number, bills: readonly Bill[], debts: readonly Debt[], pays: readonly DebtPayment[], today: ISODate, goalsCents = 0): Spendable {
   const until = periodRange(periodOf(today, 'month')).to
   const daysLeft = daysBetween(today, until) + 1
   const sum = (limit: ISODate) => {
@@ -40,7 +42,7 @@ export function spendable(haveCents: number, bills: readonly Bill[], debts: read
     .map(d => debtBalance(d, pays))
     .filter(c => c > 0)
   const debtCents = owed.reduce((a, b) => a + b, 0)
-  const freeCents = haveCents - month.cents - debtCents
+  const freeCents = haveCents - month.cents - debtCents - goalsCents
   return {
     freeCents,
     perDayCents: Math.max(0, Math.floor(freeCents / daysLeft)),
@@ -48,6 +50,7 @@ export function spendable(haveCents: number, bills: readonly Bill[], debts: read
     until,
     bills: month,
     debts: { cents: debtCents, count: owed.length },
+    goalsCents,
     nextMonthCents: daysLeft <= NEAR_END_DAYS ? sum(addDays(until, NEAR_END_DAYS)).cents - month.cents : 0,
   }
 }

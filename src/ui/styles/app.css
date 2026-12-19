@@ -264,6 +264,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .bar > span { display: block; height: 100%; background: var(--blue); border-radius: 999px; }
 .bar--near > span { background: var(--due); }
 .bar--over > span { background: var(--out); }
+.bar--done > span { background: var(--in); }
 .level--ok { color: var(--in); }
 .level--near { color: var(--due); }
 .level--over { color: var(--out); }
@@ -287,6 +288,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .spend dd { margin: 0; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .spend__day { margin: -0.4rem 0 0.8rem; }
 .spend__note { margin: 0.7rem 0 0; font-size: 0.85rem; }
+
+/* ---------- Metas ---------- */
+.goal__new { margin-bottom: 1rem; }
+.goal__foot { margin-top: 0.45rem; }
+.goal__advice { margin: 0.5rem 0 0.9rem; font-weight: 600; }
+.goal__form { padding-top: 0.9rem; border-top: 1px solid var(--line); }
 
 /* ---------- Cuentas ---------- */
 .accounts > li { padding: 0.55rem 0; }

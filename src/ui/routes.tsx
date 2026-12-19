@@ -9,6 +9,7 @@ const Movements = lazy(() => import('./screens/Movements').then(m => ({ default:
 const Stats = lazy(() => import('./screens/Stats').then(m => ({ default: m.Stats })))
 const Accounts = lazy(() => import('./screens/Accounts').then(m => ({ default: m.Accounts })))
 const Budgets = lazy(() => import('./screens/Budgets').then(m => ({ default: m.Budgets })))
+const Goals = lazy(() => import('./screens/Goals').then(m => ({ default: m.Goals })))
 const Debts = lazy(() => import('./screens/Debts').then(m => ({ default: m.Debts })))
 const Bills = lazy(() => import('./screens/Bills').then(m => ({ default: m.Bills })))
 const Report = lazy(() => import('./screens/Report').then(m => ({ default: m.Report })))
@@ -24,6 +25,7 @@ export const appRoutes = (remoteParse?: RemoteParse) => (
     <Route path="estadisticas" element={page(<Stats />)} />
     <Route path="cuentas" element={page(<Accounts />)} />
     <Route path="presupuesto" element={page(<Budgets />)} />
+    <Route path="metas" element={page(<Goals />)} />
     <Route path="deudas" element={page(<Debts />)} />
     <Route path="pagos" element={page(<Bills />)} />
     <Route path="reporte" element={page(<Report />)} />

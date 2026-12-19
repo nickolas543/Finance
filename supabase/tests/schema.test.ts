@@ -29,6 +29,7 @@ beforeAll(async () => {
   await db.exec(sql('./0003_accounts.sql'))
   await db.exec(sql('./0004_budgets.sql'))
   await db.exec(sql('./0005_transfers.sql'))
+  await db.exec(sql('./0006_goals.sql'))
 }, 60_000)
 
 afterAll(() => db.close())
@@ -135,6 +136,31 @@ test('los pases son de cada hogar y no admiten montos ni cuentas inválidas', as
     await db.query('delete from transfers')
   })
   expect((await db.query('select id from transfers')).rows).toHaveLength(1)
+})
+
+test('las metas y sus aportes son de cada hogar y no admiten montos inválidos', async () => {
+  const goal = (id: string, h: string, target: number, initial = 0) =>
+    db.query(`insert into goals (id, household_id, created_at, updated_at, name, target_cents, initial_cents) values ($1, $2, now(), now(), 'Universidad', $3, $4)`, [id, h, target, initial])
+  const deposit = (id: string, h: string, cents: number) =>
+    db.query(`insert into goal_deposits (id, household_id, created_at, updated_at, goal_id, amount_cents, date) values ($1, $2, now(), now(), $3, $4, '2026-12-19')`, [id, h, U1, cents])
+  await as(U1, async () => {
+    await goal(U1, H1, 300000)
+    await deposit(U1, H1, 10000)
+    await deposit(U2, H1, -5000)
+    await expect(goal(U2, H1, 0)).rejects.toThrow(/check constraint/)
+    await expect(goal(U2, H1, 100, -1)).rejects.toThrow(/check constraint/)
+    await expect(deposit(H1, H1, 0)).rejects.toThrow(/check constraint/)
+  })
+  await as(U2, async () => {
+    for (const t of ['goals', 'goal_deposits']) {
+      expect((await db.query(`select id from ${t}`)).rows).toEqual([])
+      await db.query(`delete from ${t}`)
+    }
+    await expect(goal(H1, H1, 100)).rejects.toThrow(/row-level security/)
+    await expect(deposit(H1, H1, 100)).rejects.toThrow(/row-level security/)
+  })
+  expect((await db.query('select id from goals')).rows).toHaveLength(1)
+  expect((await db.query('select id from goal_deposits')).rows).toHaveLength(2)
 })
 
 test('las suscripciones push son de cada usuario y de su hogar', async () => {

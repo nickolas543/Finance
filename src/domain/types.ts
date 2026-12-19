@@ -79,5 +79,21 @@ export interface Bill extends Base {
   status: 'pending' | 'paid'
 }
 
+/** Meta de ahorro: dinero que sigue en las cuentas, pero apartado para algo. */
+export interface Goal extends Base {
+  name: string
+  targetCents: number
+  /** Lo que ya se tenía guardado al crearla. */
+  initialCents: number
+  dueDate: ISODate | null
+}
+
+/** Aporte a una meta; negativo = dinero que se sacó. */
+export interface GoalDeposit extends Base {
+  goalId: string
+  amountCents: number
+  date: ISODate
+}
+
 /** Datos de una entidad sin los campos de sistema. */
 export type Draft<T extends Base> = Omit<T, keyof Base>

@@ -2,18 +2,20 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { isOverdue } from '../../domain/bills'
 import { balanceTotals } from '../../domain/accounts'
+import { goalAdvice } from '../../domain/goals'
 import { budgetRows, leftText } from '../../domain/budget'
 import { daysBetween, monthName, periodLabel, periodOf } from '../../domain/dates'
-import { spendable } from '../../domain/spendable'
 import type { Bill } from '../../domain/types'
 import { useApp } from '../AppContext'
 import { BudgetBar } from '../components/BudgetBar'
+import { GoalBar } from '../components/GoalBar'
 import { Icon } from '../components/Icon'
 import { Money } from '../components/Money'
 import { PieChart } from '../components/PieChart'
 import { SpendableCard } from '../components/SpendableCard'
 import { useAccounts } from '../hooks/useAccounts'
 import { useFinance } from '../hooks/useFinance'
+import { useSpendable } from '../hooks/useSpendable'
 
 /** Saludo según la hora de Lima. */
 function greeting(now = new Date()): string {
@@ -48,11 +50,10 @@ export function Dashboard() {
   const period = periodOf(today(), 'month')
   const f = useFinance(period)
   const accounts = useAccounts()
-  if (!f || !accounts) return <p className="loading">Cargando…</p>
+  const plan = useSpendable(f, accounts)
+  if (!f || !accounts || !plan) return <p className="loading">Cargando…</p>
 
   const money = balanceTotals(accounts.rows)
-  // Sin cuentas configuradas se parte de lo anotado en el mes; sin ingresos anotados no hay de dónde calcular.
-  const have = accounts.configured ? money.haveCents : f.summary.incomeCents > 0 ? f.summary.balanceCents : null
   const budgets = budgetRows(f.movements, f.cats, period)
 
   function record(e: FormEvent) {
@@ -89,15 +90,8 @@ export function Dashboard() {
         </button>
       </form>
 
-      <div className={have === null ? undefined : 'grid grid--2'}>
-        {have !== null && (
-          <SpendableCard
-            data={spendable(have, f.bills, f.debts, f.pays, today())}
-            haveCents={have}
-            fromAccounts={accounts.configured}
-            cardDebtCents={accounts.configured ? money.oweCents : 0}
-          />
-        )}
+      <div className={plan.spend ? 'grid grid--2' : undefined}>
+        {plan.spend && <SpendableCard {...plan.spend} />}
         <div className="card" aria-label="Dónde está tu dinero">
           <div className="card__head">
             <h2>¿Dónde está tu dinero?</h2>
@@ -167,28 +161,55 @@ export function Dashboard() {
         </div>
       </div>
 
-      <div className="card" aria-label="Presupuesto del mes">
-        <div className="card__head">
-          <h2>Presupuesto del mes</h2>
-          <Link to="/presupuesto">{budgets.length ? 'Ver todo' : 'Crear'}</Link>
+      <div className="grid grid--2">
+        <div className="card" aria-label="Presupuesto del mes">
+          <div className="card__head">
+            <h2>Presupuesto del mes</h2>
+            <Link to="/presupuesto">{budgets.length ? 'Ver todo' : 'Crear'}</Link>
+          </div>
+          {budgets.length === 0 ? (
+            <p className="list__sub">Ponle un límite a tus gastos y te avisamos antes de pasarte.</p>
+          ) : (
+            <ul className="list">
+              {budgets.slice(0, 3).map(r => (
+                <li key={r.category.id}>
+                  <div className="budget">
+                    <p className="budget__foot budget__foot--top">
+                      <span className="list__title">{r.category.name}</span>
+                      <b className={`level--${r.level}`}>{leftText(r)}</b>
+                    </p>
+                    <BudgetBar usage={r} label={`Presupuesto de ${r.category.name}`} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-        {budgets.length === 0 ? (
-          <p className="list__sub">Ponle un límite a tus gastos y te avisamos antes de pasarte.</p>
-        ) : (
-          <ul className="list">
-            {budgets.slice(0, 3).map(r => (
-              <li key={r.category.id}>
-                <div className="budget">
-                  <p className="budget__foot budget__foot--top">
-                    <span className="list__title">{r.category.name}</span>
-                    <b className={`level--${r.level}`}>{leftText(r)}</b>
-                  </p>
-                  <BudgetBar usage={r} label={`Presupuesto de ${r.category.name}`} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+
+        <div className="card" aria-label="Metas de ahorro">
+          <div className="card__head">
+            <h2>Metas de ahorro</h2>
+            <Link to="/metas">{plan.goals.length ? 'Ver metas' : 'Crear'}</Link>
+          </div>
+          {plan.goals.length === 0 ? (
+            <p className="list__sub">Ahorra para algo y te decimos cuánto separar cada mes.</p>
+          ) : (
+            <ul className="list">
+              {plan.goals.slice(0, 3).map(r => (
+                <li key={r.goal.id}>
+                  <div className="budget">
+                    <p className="budget__foot budget__foot--top">
+                      <span className="list__title">{r.goal.name}</span>
+                      <b>{r.pct} %</b>
+                    </p>
+                    <GoalBar status={r} />
+                    <p className="list__sub">{goalAdvice(r)}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
 
       <div className="card" aria-label="Deuda total">
