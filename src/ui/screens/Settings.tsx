@@ -143,13 +143,19 @@ export function Settings() {
   return (
     <section>
       <h1>Ajustes</h1>
-      <PlanCard />
-      <Categories />
-      <Reminders />
-      <PinChange />
-      <IntroSetting />
-      <Account />
-      <MyData />
+      <div className="settings">
+        <div>
+          <PlanCard />
+          <Categories />
+        </div>
+        <div>
+          <Reminders />
+          <PinChange />
+          <IntroSetting />
+          <Account />
+          <MyData />
+        </div>
+      </div>
     </section>
   )
 }

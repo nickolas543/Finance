@@ -151,7 +151,9 @@ export function Debts() {
         <button type="button" className="btn btn--primary btn--block" style={{ marginBottom: '1rem' }} onClick={() => setCreating(true)}><Icon name="plus" size={20} /> Nueva deuda</button>
       )}
       {shown.length === 0 && !creating && <p className="empty">{direction === 'i_owe' ? 'No tienes deudas registradas. 🎉' : 'Nadie te debe dinero.'}</p>}
-      {shown.map(d => <DebtCard key={d.id} d={d} pays={pays} />)}
+      <div className="grid grid--2 grid--top">
+        {shown.map(d => <DebtCard key={d.id} d={d} pays={pays} />)}
+      </div>
     </section>
   )
 }

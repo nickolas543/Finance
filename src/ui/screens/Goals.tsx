@@ -196,7 +196,9 @@ export function Goals() {
       ) : (
         <button type="button" className="btn btn--primary btn--block goal__new" onClick={() => { setDone(''); setCreating(true) }}><Icon name="plus" size={20} /> Nueva meta</button>
       )}
-      {goals.map(r => <GoalCard key={r.goal.id} row={r} deposits={deposits} freeCents={spend ? spend.data.freeCents : null} onMessage={setDone} />)}
+      <div className="grid grid--2 grid--top">
+        {goals.map(r => <GoalCard key={r.goal.id} row={r} deposits={deposits} freeCents={spend ? spend.data.freeCents : null} onMessage={setDone} />)}
+      </div>
     </section>
   )
 }

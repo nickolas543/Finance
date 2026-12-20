@@ -89,38 +89,40 @@ export function Budgets() {
         <p className="budget__intro">Ponle un límite mensual a las categorías que quieras cuidar. Te avisamos al llegar al 80 % y si te pasas.</p>
       )}
 
-      {rows.length > 0 && (
-        <div className="card">
-          <h2>Con límite</h2>
-          <ul className="list" aria-label="Categorías con límite">
-            {rows.map(r => <li key={r.category.id}>{editing === r.category.id ? form(r.category) : <WithLimit row={r} onEdit={() => setEditing(r.category.id)} />}</li>)}
-          </ul>
-        </div>
-      )}
+      <div className="grid grid--2 grid--top">
+        {rows.length > 0 && (
+          <div className="card">
+            <h2>Con límite</h2>
+            <ul className="list" aria-label="Categorías con límite">
+              {rows.map(r => <li key={r.category.id}>{editing === r.category.id ? form(r.category) : <WithLimit row={r} onEdit={() => setEditing(r.category.id)} />}</li>)}
+            </ul>
+          </div>
+        )}
 
-      {free.length > 0 && (
-        <div className="card">
-          <h2>Sin límite</h2>
-          <ul className="list" aria-label="Categorías sin límite">
-            {free.map(c => {
-              const usual = usualMonthly(movements, c.id, month)
-              return (
-                <li key={c.id}>
-                  {editing === c.id ? form(c) : (
-                    <>
-                      <div className="list__main">
-                        <p className="list__title">{c.name}</p>
-                        {usual !== null && <p className="list__sub">Sueles gastar {formatPEN(usual)}</p>}
-                      </div>
-                      <button type="button" className="btn btn--small" onClick={() => setEditing(c.id)} aria-label={`Poner límite a ${c.name}`}>Poner límite</button>
-                    </>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        </div>
-      )}
+        {free.length > 0 && (
+          <div className="card">
+            <h2>Sin límite</h2>
+            <ul className="list" aria-label="Categorías sin límite">
+              {free.map(c => {
+                const usual = usualMonthly(movements, c.id, month)
+                return (
+                  <li key={c.id}>
+                    {editing === c.id ? form(c) : (
+                      <>
+                        <div className="list__main">
+                          <p className="list__title">{c.name}</p>
+                          {usual !== null && <p className="list__sub">Sueles gastar {formatPEN(usual)}</p>}
+                        </div>
+                        <button type="button" className="btn btn--small" onClick={() => setEditing(c.id)} aria-label={`Poner límite a ${c.name}`}>Poner límite</button>
+                      </>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        )}
+      </div>
     </section>
   )
 }
