@@ -1,92 +1,113 @@
-# Finance
+# Finance: a household money app for phone and PC
 
-App de finanzas para la casa: gastos, ingresos, deudas y pagos del mes, con porcentajes por categoría y un reporte de una hoja para imprimir. Funciona en celular y PC, se instala como app (PWA) y sigue funcionando sin internet.
+![Finance home screen on a PC, with the money left this month, account balances and upcoming payments](docs/images/home-desktop.png)
 
-Lo que la separa de una hoja de Excel: se registra escribiendo o dictando una frase como **"gasté 50 soles en comida"**, y la app pone el monto, la categoría y la fecha.
+## Hi, I'm Nickolas 👋
 
-## Qué hace
+I'm a systems engineer. I build websites, web systems and applications.
 
-- **Caja rápida** (texto o micrófono). Un intérprete local entiende montos, números en palabras, fechas ("ayer", "el lunes", "12/11") y categorías. Si no está seguro y hay nube, pregunta a Claude Haiku.
-- **Inicio**: lo que entró, lo que salió, lo que queda, el mayor gasto y los pagos que se acercan.
-- **Cuánto puedo gastar**: lo que tienes menos los pagos y deudas que faltan este mes y lo separado para metas, y cuánto toca por día.
-- **Movimientos**: buscar, filtrar, editar y una papelera de 30 días.
-- **Estadísticas**: torta por categoría con porcentajes que suman 100, comparación con el período anterior y barras de 6 meses.
-- **Cuentas**: saldo de efectivo, banco, Yape y tarjeta de crédito, pases entre ellas y corrección en un toque. "50 en comida con Yape" baja el saldo de Yape.
-- **Metas de ahorro**: cuánto separar al mes para llegar a tiempo; lo separado sigue en tus cuentas, pero no cuenta en "Puedes gastar".
-- **Presupuesto**: límite mensual por categoría, con lo que queda y avisos al 80 % y al pasarse.
-- **Deudas**: lo que debes y lo que te deben, con abonos y avance.
-- **Pagos fijos**: pensiones, universidad, celulares y servicios, con calendario, repetición mensual y avisos.
-- **Reporte A4**: balance, indicadores, cuentas, presupuesto, metas, deudas y pagos en una sola hoja, para imprimir o guardar en PDF.
-- **Presentación del logo** al abrir (unos 3 segundos, se salta con un toque y se apaga en Ajustes).
-- **PIN de 4 dígitos** que se crea una vez y acompaña a la cuenta (solo se guarda su huella), y datos guardados en el equipo (IndexedDB).
-- **Cuentas**: confirmación y recuperación por código, prueba de 30 días, códigos de activación, descarga de datos y eliminación de la cuenta.
-- **Nube opcional** (Supabase): respaldo y la misma información en varios equipos de la familia, entrando con correo y contraseña.
+This project is a personal finance app I made for families in Peru. I built it first for my own family, as something friendlier than a spreadsheet.
 
-## Desarrollo
+---
 
-```powershell
+## About the project
+
+Keeping track of a household means school fees, university, phone plans, utilities, food and debts, all in different places. A spreadsheet can hold that, but nobody wants to open one to write down a taxi ride.
+
+In Finance you type or say a sentence such as **"gasté 50 soles en comida con Yape"** ("I spent 50 soles on food with Yape"). The app works out the amount, the category, the date and the account. From those entries it answers the questions that matter: how much is left, what is due next and how much can still be spent this month.
+
+It runs on Android and Windows, keeps working without internet, and syncs between devices when there is a connection. The interface is in Spanish and the amounts are in Peruvian soles.
+
+| Phone | Budget | Savings goals |
+| --- | --- | --- |
+| ![Home screen on a phone](docs/images/home-phone.png) | ![Monthly limits by category](docs/images/budget-phone.png) | ![Savings goals with progress bars](docs/images/goals-phone.png) |
+
+All the screenshots use sample data.
+
+### Screens
+
+| Screen | What it does |
+| --- | --- |
+| Inicio (Home) | Money left this month, what can still be spent, balances, next payments and a short summary |
+| Movimientos (Transactions) | Search, filter and edit, with a 30-day trash |
+| Estadísticas (Statistics) | Spending by category, comparison with the previous period and a 6-month chart |
+| Cuentas (Accounts) | Balances for cash, bank, Yape and credit card, and transfers between them |
+| Presupuesto (Budget) | Monthly limits by category, with warnings at 80% and when the limit is passed |
+| Metas (Goals) | Savings goals and how much to set aside each month to arrive on time |
+| Deudas (Debts) | What you owe and what others owe you, with payments and progress |
+| Pagos (Bills) | Recurring bills, calendar and reminders |
+| Reporte (Report) | A one-page A4 report to print or save as PDF |
+
+## Features
+
+- **Entries in plain language:** a local parser understands amounts, numbers written as words, dates such as "ayer" or "el lunes", categories and accounts.
+- **"You can spend":** takes what you have, subtracts pending bills, debts and savings, and shows what is left per day.
+- **Works offline:** everything is saved on the device first and synced later.
+- **Payment reminders:** native notifications on Android and Windows before a bill is due.
+- **One-page report:** balance, indicators, accounts, budget, goals and debts always fit on a single A4 sheet.
+- **PIN lock:** a 4-digit PIN created once and kept with the account.
+- **Free trial and activation:** 30 days free, then a one-time activation code.
+- **Your data is yours:** users can export their data or delete their account from the app.
+
+![One-page monthly report](docs/images/report.png)
+
+## Technical highlights
+
+- **Offline-first sync.** Data lives in IndexedDB. Changed rows are marked and sent when there is a connection; if two devices edit the same row, the latest change wins.
+- **Row Level Security.** Each household can only read and write its own rows. The rules live in Postgres and are tested against a real Postgres engine (PGlite).
+- **The PIN is never stored.** Only a salted PBKDF2-SHA256 hash is kept.
+- **Money as integers.** Amounts are stored in cents to avoid rounding errors, and category percentages always add up to 100.
+- **Pure domain layer.** Dates, debts, budgets, goals and the sentence parser are plain TypeScript functions with no interface code.
+- **Tests.** 300 unit and component tests, plus 4 end-to-end tests. One of them fills the report with a heavy data set and checks that the PDF still has one page.
+
+## Tech stack
+
+- **Interface:** React 19, TypeScript 7, Vite 8, React Router 8
+- **Apps:** Tauri 2 (Rust) for Android and Windows, and an installable web app (PWA)
+- **Local data:** IndexedDB with Dexie
+- **Cloud (optional):** Supabase with Postgres, Auth and Edge Functions
+- **Tests:** Vitest, Testing Library, Playwright and PGlite
+
+## Project structure
+
+```
+src/domain     Money, dates, statistics, debts, budgets, goals and the sentence parser
+src/data       Local database, repository and sync
+src/ui         Screens, components and styles
+src/notify     Payment reminders on the device
+src/push       Web push subscription
+src/security   PIN hashing
+src-tauri      Android and Windows apps (Rust)
+supabase       Database migrations, email templates and Edge Functions
+scripts        Builds, backups and other maintenance tasks
+e2e            End-to-end tests
+docs           Setup guide, sample report and images
+```
+
+## Run it locally
+
+You need a recent version of [Node.js](https://nodejs.org).
+
+```bash
 npm install
-npm run dev          # http://localhost:5173
-npm test             # pruebas unitarias (Vitest)
-npm run test:e2e     # pruebas de punta a punta (Playwright)
-npm run build        # versión de producción en dist/
+npm run dev
 ```
 
-Sin archivo `.env.local` la app funciona solo en el equipo: todo menos la nube, la IA y los avisos.
+Open `http://localhost:5173`. Without any configuration, the app runs on the device only, with no account needed.
 
-## Activar la nube (opcional)
-
-Necesitas una cuenta de [Supabase](https://supabase.com) y la [CLI de Supabase](https://supabase.com/docs/guides/cli).
-
-1. Crea un proyecto en Supabase y enlázalo: `supabase link --project-ref <ref>`.
-2. Sube el esquema: `supabase db push --remote` (corre las migraciones de `supabase/migrations/`).
-3. Enciende los correos (confirmar cuenta y recuperar contraseña): `npm run correo:activar`. Usa el Gmail de `supabase/config.toml` y pide su contraseña de aplicación.
-4. Copia `.env.example` como `.env.local` y completa `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (*Project Settings → API*).
-
-### Respaldo con IA (Claude Haiku)
-
-Solo se envía la frase y los nombres de las categorías, nunca el historial.
-
-```powershell
-supabase secrets set ANTHROPIC_API_KEY=<tu clave de la Consola de Claude>
-supabase functions deploy parse-entry
+```bash
+npm test             # unit and component tests
+npx playwright install chromium
+npm run test:e2e     # end-to-end tests
+npm run build        # production build in dist/
 ```
 
-### Avisos de pagos
+To turn on the cloud, copy `.env.example` to `.env.local` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. The [setup guide](docs/setup.md) covers the database, emails, reminders and the Android and Windows builds.
 
-1. Genera las claves: `npx web-push generate-vapid-keys`.
-2. Pon la pública en `.env.local` como `VITE_VAPID_PUBLIC_KEY`.
-3. Guarda los secretos y despliega:
-   ```powershell
-   supabase secrets set VAPID_PUBLIC_KEY=<pública> VAPID_PRIVATE_KEY=<privada> VAPID_SUBJECT=mailto:<tu correo> CRON_SECRET=<texto largo al azar>
-   supabase functions deploy send-reminders
-   ```
-4. En el editor SQL de Supabase guarda en Vault la URL del proyecto y el mismo `CRON_SECRET` (las instrucciones están al inicio de `supabase/migrations/0002_cron.sql`). Luego corre ese archivo. Los avisos salen todos los días a las 8:00 a. m. de Lima.
-5. En la app, en **Ajustes → Avisos de pagos**, toca *Activar avisos en este equipo* en cada celular o PC. En iPhone, primero hay que agregar la app a la pantalla de inicio.
+## License
 
-## Instaladores
+All rights reserved. You can read this code, but it has no open-source license: please do not copy, sell or redistribute it without permission.
 
-```powershell
-npm run android:build   # release/Finance-<versión>.apk, firmado
-npm run desktop:build   # instalador de Windows
-```
+## Credits
 
-Para vender, cobrar y respaldar: [docs/guia-de-venta.md](docs/guia-de-venta.md).
-
-## Publicar (Netlify)
-
-`netlify.toml` ya trae el build y la regla para rutas. En Netlify, importa el repositorio y añade las mismas variables `VITE_…` de `.env.local` en *Site configuration → Environment variables*.
-
-Para instalarla: en Android con Chrome, menú ⋮ → *Instalar app*. En iPhone con Safari, Compartir → *Agregar a inicio*. En PC con Chrome o Edge, el ícono de instalar en la barra de direcciones.
-
-## Estructura
-
-```
-src/domain     reglas puras: dinero, fechas, estadísticas, deudas, pagos, intérprete
-src/data       base local (Dexie), repositorio, sincronización, Supabase
-src/ui         pantallas y componentes (React)
-src/push       suscripción a avisos
-supabase/      esquema SQL, cron y funciones (parse-entry, send-reminders)
-e2e/           pruebas con Playwright
-docs/          diseño y plan
-```
+Finance, its name and its logo belong to this project. The fonts are Figtree and Source Serif 4.
