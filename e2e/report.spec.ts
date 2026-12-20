@@ -6,8 +6,11 @@ test('el reporte con muchos datos imprime en una sola hoja A4', async ({ page })
   await seedHeavyScenario(page)
   await page.getByRole('link', { name: 'Reporte' }).click()
   await expect(page.getByRole('heading', { name: 'Finanzas de la casa' })).toBeVisible()
-  // encabezado + ingresos (título, 3, total) + gastos (título, 6, total) + saldo + deuda
-  await expect(page.getByRole('table', { name: 'Balance' }).getByRole('row')).toHaveCount(1 + 5 + 8 + 2)
+  // encabezado + ingresos (total, 3) + gastos (total, 6) + saldo + deuda
+  await expect(page.getByRole('table', { name: 'Balance' }).getByRole('row')).toHaveCount(1 + 4 + 7 + 2)
+
+  await expect(page.getByRole('table', { name: 'Saldo de las cuentas' }).getByRole('row')).toHaveCount(4 + 1 + 2) // 4, otras, total y lo que se puede gastar
+  await expect(page.locator('.rp-meter')).toHaveCount(4 + 3)
 
   // En el celular la hoja se ve completa a lo ancho, y "Ampliar" la muestra a tamaño real.
   const sheet = page.locator('.sheet')

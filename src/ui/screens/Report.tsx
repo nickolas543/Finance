@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
+import { budgetRows } from '../../domain/budget'
 import { daysBetween, periodLabel, periodOf, periodRange, type Period } from '../../domain/dates'
 import { debtBalance, debtProgressPct } from '../../domain/debts'
 import { formatPEN } from '../../domain/money'
@@ -8,12 +9,15 @@ import { periodSummary } from '../../domain/stats'
 import { useApp } from '../AppContext'
 import { Icon, Mark, type IconName } from '../components/Icon'
 import { BalanceChart, Donut, TrendChart } from '../components/ReportCharts'
+import { ReportPlan } from '../components/ReportPlan'
+import { useAccounts } from '../hooks/useAccounts'
 import { useFinance } from '../hooks/useFinance'
+import { useSpendable } from '../hooks/useSpendable'
 import { printPage } from '../printPage'
 import '../styles/print.css'
 
 /** Topes para que todo quepa siempre en una sola hoja A4. */
-export const REPORT_LIMITS = { expenses: 6, incomes: 3, debts: 3, bills: 5 }
+export const REPORT_LIMITS = { expenses: 6, incomes: 3, debts: 3, bills: 4 }
 /** 210 mm a 96 ppp. */
 const SHEET_PX = 794
 
@@ -68,22 +72,22 @@ function Ribbon({ icon, children, aside }: { icon: IconName; children: ReactNode
   )
 }
 
-function Group({ title, rows, total, width, last }: { title: string; rows: ReportRow[]; total: string; width: number; last: (c: number[]) => ReactNode }) {
+/** El total va en la fila del título: se lee primero y ahorra dos filas. */
+function Group({ title, rows, width, last }: { title: string; rows: ReportRow[]; width: number; last: (c: number[]) => ReactNode }) {
   const sums = Array.from({ length: width }, (_, i) => rows.reduce((a, r) => a + r.cents[i], 0))
   return (
     <>
-      <tr className="rp-group"><th scope="rowgroup">{title}</th><td colSpan={width + 1} /></tr>
+      <tr className="rp-group rp-total"><th scope="row">{title}</th>{sums.map((c, i) => <td key={i}>{formatPEN(c)}</td>)}<td>{last(sums)}</td></tr>
       {rows.map(r => (
-        <tr key={r.id}><td>{r.name}</td>{r.cents.map((c, i) => <td key={i}>{amount(c)}</td>)}<td>{last(r.cents)}</td></tr>
+        <tr className="rp-item" key={r.id}><td>{r.name}</td>{r.cents.map((c, i) => <td key={i}>{amount(c)}</td>)}<td>{last(r.cents)}</td></tr>
       ))}
-      <tr className="rp-total"><th scope="row">{total}</th>{sums.map((c, i) => <td key={i}>{formatPEN(c)}</td>)}<td>{last(sums)}</td></tr>
     </>
   )
 }
 
 function Cover() {
   return (
-    <svg width="104" height="62" viewBox="0 0 104 62" fill="none" aria-hidden="true">
+    <svg width="74" height="44" viewBox="0 0 104 62" fill="none" aria-hidden="true">
       <rect x="1" y="11" width="36" height="46" rx="2" fill="#dfe8f8" />
       <path d="M7 19h14M7 24h20M7 29h17" stroke="#7b94c2" strokeWidth="2" />
       <path d="M9 51V42M15 51V37M21 51V44M27 51V34" stroke="#2d6cdf" strokeWidth="3.5" />
@@ -101,9 +105,11 @@ export function Report() {
   const [params, setParams] = useSearchParams()
   const period = parsePeriodParam(params.get('periodo')) ?? periodOf(today(), 'month')
   const f = useFinance(period, { maxRows: REPORT_LIMITS.expenses })
+  const accounts = useAccounts()
+  const plan = useSpendable(f, accounts)
   const { ref, fit } = useFit()
   const [zoomed, setZoomed] = useState(false)
-  if (!f) return <p className="loading">Cargando…</p>
+  if (!f || !accounts || !plan) return <p className="loading">Cargando…</p>
 
   const t = today()
   const set = (p: Period) => setParams({ periodo: toParam(p) })
@@ -149,6 +155,8 @@ export function Report() {
   const restCents = owed.slice(REPORT_LIMITS.debts).reduce((a, d) => a + d.cents, 0)
   const debtSlices = [...owed.slice(0, REPORT_LIMITS.debts), ...(restCents ? [{ name: 'Otras', cents: restCents }] : [])]
   const incomeSlices = reportRows(f.movements, f.cats, [{ label: '', period }], 'income', 5).map(r => ({ name: r.name, cents: r.cents[0] }))
+  // El presupuesto es mensual: en trimestre y año se muestra el último mes del periodo que ya empezó.
+  const budgetMonth = periodOf(end < t ? end : t, 'month')
   const bills = f.upcoming.slice(0, REPORT_LIMITS.bills)
   const trend = f.monthly.map(m => {
     const { incomeCents, expenseCents } = periodSummary(f.movements, m.period)
@@ -201,8 +209,7 @@ export function Report() {
             </div>
             <div className="rp-head__cover">
               <Cover />
-              <b>{periodLabel(period)}</b>
-              <span>Emitido el {t.split('-').reverse().join('/')}</span>
+              <div><b>{periodLabel(period)}</b><span>Emitido el {t.split('-').reverse().join('/')}</span></div>
             </div>
           </header>
 
@@ -211,8 +218,8 @@ export function Report() {
             <table className="rp-table" aria-label="Balance">
               <thead><tr><th scope="col">Concepto</th>{cols.map(c => <th scope="col" key={c.label}>{c.label}</th>)}<th scope="col">{monthly ? 'Cambio' : 'Total'}</th></tr></thead>
               <tbody>
-                <Group title="Ingresos" rows={incomes} total="Total de ingresos" width={cols.length} last={last} />
-                <Group title="Gastos" rows={expenses} total="Total de gastos" width={cols.length} last={last} />
+                <Group title="Ingresos" rows={incomes} width={cols.length} last={last} />
+                <Group title="Gastos" rows={expenses} width={cols.length} last={last} />
                 <tr className="rp-result"><th scope="row">Saldo</th>{balances.map((c, i) => <td key={i} className={c < 0 ? 'neg' : undefined}>{formatPEN(c)}</td>)}<td>{monthly ? '' : formatPEN(balances.reduce((a, b) => a + b, 0))}</td></tr>
                 <tr className="rp-total"><th scope="row">Deuda pendiente al cierre</th>{debtEnd.map((c, i) => <td key={i}>{c === null ? '—' : formatPEN(c)}</td>)}<td /></tr>
               </tbody>
@@ -241,6 +248,18 @@ export function Report() {
               <div><h3>Ingresos por fuente (S/)</h3><Donut slices={incomeSlices} empty="Sin ingresos en este periodo." /></div>
               <div><h3>Deudas por acreedor (S/)</h3><Donut slices={debtSlices} empty="Sin deudas pendientes." /></div>
             </div>
+          </section>
+
+          <section>
+            {/* Saldos y metas son de hoy, aunque el reporte sea de otro periodo. */}
+            <Ribbon icon="wallet" aside={`Al ${t.split('-').reverse().join('/')}`}>Cuentas, presupuesto y metas</Ribbon>
+            <ReportPlan
+              accounts={accounts}
+              freeCents={accounts.configured && plan.spend ? plan.spend.data.freeCents : null}
+              budgets={budgetRows(f.movements, f.cats, budgetMonth)}
+              budgetMonth={budgetMonth}
+              goals={plan.goals}
+            />
           </section>
 
           <div className="rp-bottom">

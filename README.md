@@ -16,7 +16,7 @@ Lo que la separa de una hoja de Excel: se registra escribiendo o dictando una fr
 - **Presupuesto**: límite mensual por categoría, con lo que queda y avisos al 80 % y al pasarse.
 - **Deudas**: lo que debes y lo que te deben, con abonos y avance.
 - **Pagos fijos**: pensiones, universidad, celulares y servicios, con calendario, repetición mensual y avisos.
-- **Reporte A4**: todas las estadísticas en una sola hoja, para imprimir o guardar en PDF.
+- **Reporte A4**: balance, indicadores, cuentas, presupuesto, metas, deudas y pagos en una sola hoja, para imprimir o guardar en PDF.
 - **Presentación del logo** al abrir (unos 3 segundos, se salta con un toque y se apaga en Ajustes).
 - **PIN de 4 dígitos** que se crea una vez y acompaña a la cuenta (solo se guarda su huella), y datos guardados en el equipo (IndexedDB).
 - **Cuentas**: confirmación y recuperación por código, prueba de 30 días, códigos de activación, descarga de datos y eliminación de la cuenta.

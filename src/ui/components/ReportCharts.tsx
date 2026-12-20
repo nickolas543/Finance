@@ -22,7 +22,7 @@ export function axis(maxCents: number): number[] {
 
 /** Ingresos frente a gastos y lo que quedó. Ambas gráficas comparten `maxCents` para poder compararlas. */
 export function BalanceChart({ incomeCents, expenseCents, maxCents }: { incomeCents: number; expenseCents: number; maxCents: number }) {
-  const W = 224, H = 124, left = 38, top = 8, bottom = 18
+  const W = 224, H = 100, left = 38, top = 8, bottom = 18
   const ticks = axis(maxCents)
   const plot = H - top - bottom
   const y = (c: number) => top + plot - (c / ticks[4]) * plot
@@ -62,7 +62,7 @@ export function Donut({ slices, empty }: { slices: Slice[]; empty: string }) {
   let acc = 0
   return (
     <div className="rp-donut">
-      <svg width={S} height={S} viewBox={`0 0 ${S} ${S}`} aria-hidden="true">
+      <svg width={86} height={86} viewBox={`0 0 ${S} ${S}`} aria-hidden="true">
         {slices.map((s, i) => {
           const share = s.cents / total
           const start = acc
@@ -72,7 +72,7 @@ export function Donut({ slices, empty }: { slices: Slice[]; empty: string }) {
           return (
             <g key={i}>
               <circle cx={S / 2} cy={S / 2} r={r} fill="none" stroke={fill} strokeWidth={w} strokeDasharray={`${Math.max(share * c - (slices.length > 1 ? 1 : 0), 0.4)} ${c}`} strokeDashoffset={-start * c} transform={`rotate(-90 ${S / 2} ${S / 2})`} />
-              {share >= 0.09 && <text x={S / 2 + r * Math.cos(mid)} y={S / 2 + r * Math.sin(mid) + 3} textAnchor="middle" fontSize="8.5" fontWeight="600" fill={DARK_TEXT.has(fill) ? INK : '#fff'}>{Math.round(share * 100)}%</text>}
+              {share >= 0.09 && <text x={S / 2 + r * Math.cos(mid)} y={S / 2 + r * Math.sin(mid) + 3} textAnchor="middle" fontSize="10" fontWeight="600" fill={DARK_TEXT.has(fill) ? INK : '#fff'}>{Math.round(share * 100)}%</text>}
             </g>
           )
         })}
@@ -90,7 +90,7 @@ export type TrendPoint = { period: Period; incomeCents: number; expenseCents: nu
 
 /** Gastos como área y ingresos como línea, últimos 6 meses. */
 export function TrendChart({ data }: { data: TrendPoint[] }) {
-  const W = 340, H = 122, left = 38, right = 12, top = 8, bottom = 18
+  const W = 340, H = 100, left = 38, right = 12, top = 8, bottom = 18
   const ticks = axis(Math.max(...data.flatMap(d => [d.incomeCents, d.expenseCents])))
   const plot = H - top - bottom
   const x = (i: number) => left + 12 + (i * (W - left - right - 24)) / Math.max(1, data.length - 1)
