@@ -1,6 +1,6 @@
 import type { Category } from './types'
 
-const isOther = (c: Category) => c.name.toLowerCase().startsWith('otros')
+const isOther = (c: Category) => /^(otros|other)/i.test(c.name)
 
 /** Alfabético en español, con las categorías "Otros…" al final. */
 export function sortCategories(cats: readonly Category[]): Category[] {

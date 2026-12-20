@@ -1,23 +1,23 @@
 import type { CategoryRow } from '../../domain/stats'
 import { Money } from './Money'
+import { pct, t } from '../../i18n'
 
-const pct = (n: number) => `${String(n).replace('.', ',')} %`
 
 export function Change({ value }: { value: number | null }) {
-  if (value === null) return <span className="muted">nuevo</span>
+  if (value === null) return <span className="muted">{t('nuevo')}</span>
   if (value === 0) return <span className="muted">= 0 %</span>
-  return <span className={value > 0 ? 'up' : 'down'}>{value > 0 ? '▲' : '▼'} {Math.abs(value)} %</span>
+  return <span className={value > 0 ? 'up' : 'down'}>{value > 0 ? '▲' : '▼'} {pct(Math.abs(value))}</span>
 }
 
 export function CategoryTable({ rows, totalCents }: { rows: CategoryRow[]; totalCents: number }) {
   return (
-    <table className="cat-table" aria-label="Gastos por categoría">
+    <table className="cat-table" aria-label={t('Gastos por categoría')}>
       <thead>
         <tr>
-          <th>Categoría</th>
-          <th className="r">Monto</th>
+          <th>{t('Categoría')}</th>
+          <th className="r">{t('Monto')}</th>
           <th className="r">%</th>
-          <th className="r">vs. anterior</th>
+          <th className="r">{t('vs. anterior')}</th>
         </tr>
       </thead>
       <tbody>
@@ -32,9 +32,9 @@ export function CategoryTable({ rows, totalCents }: { rows: CategoryRow[]; total
       </tbody>
       <tfoot>
         <tr>
-          <th>Total</th>
+          <th>{t('Total')}</th>
           <th className="r"><Money cents={totalCents} /></th>
-          <th className="r">{rows.length ? '100 %' : '—'}</th>
+          <th className="r">{rows.length ? pct(100) : '—'}</th>
           <th />
         </tr>
       </tfoot>

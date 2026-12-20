@@ -1,5 +1,6 @@
 import { monthName, type Period } from '../../domain/dates'
 import { formatPEN } from '../../domain/money'
+import { t } from '../../i18n'
 
 type Item = { period: Period; cents: number }
 type Props = { data: Item[]; width?: number; height?: number; animate?: boolean; responsive?: boolean }
@@ -44,7 +45,7 @@ export function BarChart6({ data, width = 340, height = 170, responsive = false 
           )
         })}
       </svg>
-      <ul className="sr-only" aria-label="Gastos de los últimos 6 meses">
+      <ul className="sr-only" aria-label={t('Gastos de los últimos 6 meses')}>
         {data.map(d => (
           <li key={`${d.period.year}-${d.period.index}`}>{monthName(d.period.index)}: {formatPEN(d.cents)}</li>
         ))}

@@ -1,3 +1,4 @@
+import { getLang, t } from '../i18n'
 // Fechas de negocio como 'YYYY-MM-DD' en zona America/Lima.
 
 export type ISODate = string
@@ -104,14 +105,15 @@ export function nextDueDate(due: ISODate, rule: Recurrence, anchorDay: number): 
   }
 }
 
-const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const MONTHS_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 
 export function periodLabel(p: Period): string {
-  if (p.kind === 'month') return `${MONTHS[p.index - 1]} ${p.year}`
-  if (p.kind === 'quarter') return `trimestre ${p.index} de ${p.year}`
+  if (p.kind === 'month') return `${monthName(p.index)} ${p.year}`
+  if (p.kind === 'quarter') return t('trimestre {n} de {año}', { n: p.index, año: p.year })
   return `${p.year}`
 }
 
 export function monthName(index: number): string {
-  return MONTHS[index - 1]
+  return (getLang() === 'en' ? MONTHS_EN : MONTHS_ES)[index - 1]
 }

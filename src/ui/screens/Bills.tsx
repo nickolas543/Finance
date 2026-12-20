@@ -8,8 +8,9 @@ import { useApp, useRows } from '../AppContext'
 import { useAccountChoices } from '../hooks/useAccounts'
 import { Money } from '../components/Money'
 import { Icon } from '../components/Icon'
+import { getLang, t as tr, tk } from '../../i18n'
 
-const REPEAT: [Recurrence, string][] = [['none', 'No se repite'], ['weekly', 'Cada semana'], ['monthly', 'Cada mes'], ['yearly', 'Cada año']]
+const REPEAT: [Recurrence, string][] = [['none', tk('No se repite')], ['weekly', tk('Cada semana')], ['monthly', tk('Cada mes')], ['yearly', tk('Cada año')]]
 export const DEFAULT_REMIND_DAYS = [3, 1, 0]
 
 function NewBillForm({ cats, onDone }: { cats: Category[]; onDone: () => void }) {
@@ -40,30 +41,30 @@ function NewBillForm({ cats, onDone }: { cats: Category[]; onDone: () => void })
   }
 
   return (
-    <form className="card" onSubmit={submit} aria-label="Nuevo pago">
-      <h2>Nuevo pago</h2>
-      <label className="field"><span>Concepto</span><input className="input" value={concept} onChange={e => setConcept(e.target.value)} placeholder="Pensión, luz, plan del celular…" /></label>
+    <form className="card" onSubmit={submit} aria-label={tr('Nuevo pago')}>
+      <h2>{tr('Nuevo pago')}</h2>
+      <label className="field"><span>{tr('Concepto')}</span><input className="input" value={concept} onChange={e => setConcept(e.target.value)} placeholder={tr('Pensión, luz, plan del celular…')} /></label>
       <div className="row">
-        <label className="field grow"><span>Monto</span><input className="input" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} /></label>
-        <label className="field grow"><span>Fecha límite</span><input className="input" type="date" value={due} onChange={e => setDue(e.target.value || due)} /></label>
+        <label className="field grow"><span>{tr('Monto')}</span><input className="input" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} /></label>
+        <label className="field grow"><span>{tr('Fecha límite')}</span><input className="input" type="date" value={due} onChange={e => setDue(e.target.value || due)} /></label>
       </div>
       <div className="row">
         <label className="field grow">
-          <span>Categoría</span>
+          <span>{tr('Categoría')}</span>
           <select className="input" value={categoryId} onChange={e => setCategoryId(e.target.value)}>
             {expense.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </label>
         <label className="field grow">
-          <span>¿Se repite?</span>
+          <span>{tr('¿Se repite?')}</span>
           <select className="input" value={recurrence} onChange={e => setRecurrence(e.target.value as Recurrence)}>
-            {REPEAT.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            {REPEAT.map(([v, l]) => <option key={v} value={v}>{tr(l)}</option>)}
           </select>
         </label>
       </div>
       <div className="actions">
-        <button type="submit" className="btn btn--primary" disabled={!cents || !concept.trim()}>Guardar pago</button>
-        <button type="button" className="btn" onClick={onDone}>Cancelar</button>
+        <button type="submit" className="btn btn--primary" disabled={!cents || !concept.trim()}>{tr('Guardar pago')}</button>
+        <button type="button" className="btn" onClick={onDone}>{tr('Cancelar')}</button>
       </div>
     </form>
   )
@@ -71,10 +72,10 @@ function NewBillForm({ cats, onDone }: { cats: Category[]; onDone: () => void })
 
 function dueText(b: Bill, today: string): string {
   const d = daysBetween(today, b.dueDate)
-  if (d < 0) return `Venció hace ${-d} ${d === -1 ? 'día' : 'días'} (${b.dueDate})`
-  if (d === 0) return 'Vence hoy'
-  if (d === 1) return 'Vence mañana'
-  return `Vence en ${d} días (${b.dueDate})`
+  if (d < 0) return d === -1 ? tr('Venció hace 1 día ({c})', { c: b.dueDate }) : tr('Venció hace {a} días ({c})', { a: -d, c: b.dueDate })
+  if (d === 0) return tr('Vence hoy')
+  if (d === 1) return tr('Vence mañana')
+  return tr('Vence en {a} días ({b})', { a: d, b: b.dueDate })
 }
 
 function Calendar({ bills, today }: { bills: Bill[]; today: string }) {
@@ -88,18 +89,18 @@ function Calendar({ bills, today }: { bills: Bill[]; today: string }) {
   return (
     <div className="card">
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.6rem' }}>
-        <button type="button" className="btn btn--small" aria-label="Mes anterior" onClick={() => shift(-1)}>◀</button>
+        <button type="button" className="btn btn--small" aria-label={tr('Mes anterior')} onClick={() => shift(-1)}>◀</button>
         <h2 style={{ margin: 0, textTransform: 'capitalize' }}>{monthName(ym.m)} {ym.y}</h2>
-        <button type="button" className="btn btn--small" aria-label="Mes siguiente" onClick={() => shift(1)}>▶</button>
+        <button type="button" className="btn btn--small" aria-label={tr('Mes siguiente')} onClick={() => shift(1)}>▶</button>
       </div>
       <div className="cal">
-        {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, i) => <div key={i} className="cal__head">{d}</div>)}
+        {(getLang() === 'en' ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['L', 'M', 'M', 'J', 'V', 'S', 'D']).map((d, i) => <div key={i} className="cal__head">{d}</div>)}
         {Array.from({ length: offset }, (_, i) => <div key={`e${i}`} />)}
         {Array.from({ length: days }, (_, i) => {
           const date = `${prefix}${String(i + 1).padStart(2, '0')}`
           const items = bills.filter(b => b.dueDate === date)
           return (
-            <div key={date} className={`cal__day${date === today ? ' cal__day--today' : ''}`} aria-label={`${i + 1} de ${monthName(ym.m)}`}>
+            <div key={date} className={`cal__day${date === today ? ' cal__day--today' : ''}`} aria-label={tr('{d} de {mes}', { d: i + 1, mes: monthName(ym.m) })}>
               <b>{i + 1}</b>
               {items.map(b => (
                 <span key={b.id} className={`cal__mark${isOverdue(b, today) ? ' cal__mark--overdue' : ''}`} title={b.concept}>
@@ -122,7 +123,7 @@ export function Bills() {
   const [creating, setCreating] = useState(false)
   const accounts = useAccountChoices()
   const [paying, setPaying] = useState<string | null>(null)
-  if (!bills) return <p className="loading">Cargando…</p>
+  if (!bills) return <p className="loading">{tr('Cargando…')}</p>
 
   const t = today()
   const pending = bills.filter(b => b.status === 'pending').sort((a, b) => a.dueDate.localeCompare(b.dueDate))
@@ -130,15 +131,15 @@ export function Bills() {
 
   return (
     <section>
-      <h1>Pagos</h1>
+      <h1>{tr('Pagos')}</h1>
       <div className="tabs" role="tablist">
-        <button type="button" role="tab" aria-selected={view === 'list'} onClick={() => setView('list')}>Lista</button>
-        <button type="button" role="tab" aria-selected={view === 'calendar'} onClick={() => setView('calendar')}>Calendario</button>
+        <button type="button" role="tab" aria-selected={view === 'list'} onClick={() => setView('list')}>{tr('Lista')}</button>
+        <button type="button" role="tab" aria-selected={view === 'calendar'} onClick={() => setView('calendar')}>{tr('Calendario')}</button>
       </div>
       {creating ? (
         <NewBillForm cats={cats} onDone={() => setCreating(false)} />
       ) : (
-        <button type="button" className="btn btn--primary btn--block" style={{ marginBottom: '1rem' }} onClick={() => setCreating(true)}><Icon name="plus" size={20} /> Nuevo pago</button>
+        <button type="button" className="btn btn--primary btn--block" style={{ marginBottom: '1rem' }} onClick={() => setCreating(true)}><Icon name="plus" size={20} />{' '}{tr('Nuevo pago')}</button>
       )}
 
       {view === 'calendar' ? (
@@ -146,9 +147,9 @@ export function Bills() {
       ) : (
         <>
           <div className="card">
-            <h2>Pendientes</h2>
-            {pending.length === 0 ? <p className="empty">No hay pagos pendientes.</p> : (
-              <ul className="list" aria-label="Pagos pendientes">
+            <h2>{tr('Pendientes')}</h2>
+            {pending.length === 0 ? <p className="empty">{tr('No hay pagos pendientes.')}</p> : (
+              <ul className="list" aria-label={tr('Pagos pendientes')}>
                 {pending.map(b => (
                   <li key={b.id} className={`list__stack${isOverdue(b, t) ? ' overdue' : ''}`}>
                     <div className="list__main">
@@ -157,15 +158,15 @@ export function Bills() {
                     </div>
                     <span className="list__amount"><Money cents={b.amountCents} /></span>
                     {paying === b.id ? (
-                      <div className="actions" role="group" aria-label={`¿Con qué pagaste ${b.concept}?`}>
-                        <span className="list__sub actions__ask">¿Con qué pagaste?</span>
+                      <div className="actions" role="group" aria-label={tr('¿Con qué pagaste {a}?', { a: b.concept })}>
+                        <span className="list__sub actions__ask">{tr('¿Con qué pagaste?')}</span>
                         {accounts.map(a => <button key={a.id} type="button" className="btn btn--small" onClick={() => { setPaying(null); void repo.payBill(b.id, t, a.id) }}>{a.name}</button>)}
-                        <button type="button" className="btn btn--small" onClick={() => setPaying(null)}>Cancelar</button>
+                        <button type="button" className="btn btn--small" onClick={() => setPaying(null)}>{tr('Cancelar')}</button>
                       </div>
                     ) : (
                       <div className="actions">
-                        <button type="button" className="btn btn--small btn--primary" onClick={() => (accounts.length > 0 ? setPaying(b.id) : void repo.payBill(b.id, t))}>Marcar pagado</button>
-                        <button type="button" className="btn btn--small" aria-label={`Eliminar ${b.concept}`} onClick={() => void repo.softDelete('bills', b.id)}>Eliminar</button>
+                        <button type="button" className="btn btn--small btn--primary" onClick={() => (accounts.length > 0 ? setPaying(b.id) : void repo.payBill(b.id, t))}>{tr('Marcar pagado')}</button>
+                        <button type="button" className="btn btn--small" aria-label={tr('Eliminar {a}', { a: b.concept })} onClick={() => void repo.softDelete('bills', b.id)}>{tr('Eliminar')}</button>
                       </div>
                     )}
                   </li>
@@ -175,7 +176,7 @@ export function Bills() {
           </div>
           {paid.length > 0 && (
             <div className="card">
-              <h2>Pagados recientemente</h2>
+              <h2>{tr('Pagados recientemente')}</h2>
               <ul className="list">
                 {paid.map(b => (
                   <li key={b.id}>

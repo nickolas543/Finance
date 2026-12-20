@@ -1,4 +1,5 @@
 import { goalAdvice, type GoalStatus } from '../../domain/goals'
+import { t } from '../../i18n'
 
 /** Barra de avance de una meta. Lleno es bueno: por eso no usa los colores del presupuesto. */
 export function GoalBar({ status }: { status: GoalStatus }) {
@@ -6,7 +7,7 @@ export function GoalBar({ status }: { status: GoalStatus }) {
     <div
       className={`bar${status.state === 'done' ? ' bar--done' : ''}`}
       role="progressbar"
-      aria-label={`Avance de ${status.goal.name}`}
+      aria-label={t('Avance de {a}', { a: status.goal.name })}
       aria-valuenow={status.pct}
       aria-valuemin={0}
       aria-valuemax={100}

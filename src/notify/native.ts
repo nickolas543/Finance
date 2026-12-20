@@ -2,6 +2,7 @@ import type { ISODate } from '../domain/dates'
 import type { BudgetRow } from '../domain/budget'
 import type { Bill } from '../domain/types'
 import { budgetNotices, dueToday, reminderKey, schedulePlan, type Planned } from './plan'
+import { t } from '../i18n'
 
 /** La app corre dentro de Tauri (PC o Android), donde no hay web push: se usan notificaciones del sistema. */
 export const inTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
@@ -76,7 +77,7 @@ async function refresh(bills: readonly Bill[], today: ISODate, now: Date): Promi
 
   const phone = onPhone()
   if (phone) {
-    await n.createChannel({ id: CHANNEL, name: 'Pagos por vencer', description: 'Avisos antes de que venza un pago', importance: n.Importance.High })
+    await n.createChannel({ id: CHANNEL, name: t('Pagos por vencer'), description: t('Avisos antes de que venza un pago'), importance: n.Importance.High })
     await n.cancelAll()
     await scheduleAll(schedulePlan(bills, today, now))
     // Antes de las 8:00 los avisos de hoy ya quedaron programados.
@@ -87,7 +88,7 @@ async function refresh(bills: readonly Bill[], today: ISODate, now: Date): Promi
   if (due.length === 0) return
   n.sendNotification({
     ...(phone ? LOOK : {}),
-    title: due.length === 1 ? 'Pago por vencer' : `${due.length} pagos por vencer`,
+    title: due.length === 1 ? t('Pago por vencer') : t('{a} pagos por vencer', { a: due.length }),
     body: due.map(r => r.text).join('\n'),
   })
   markShown(due.map(r => reminderKey(r.bill, r.daysLeft)))
@@ -102,7 +103,7 @@ export const runBudgetNotices = (rows: readonly BudgetRow[], month: string): Pro
     const n = await import('@tauri-apps/plugin-notification')
     if (!(await allowed(n))) return
     const phone = onPhone()
-    if (phone) await n.createChannel({ id: BUDGET_CHANNEL, name: 'Presupuesto', description: 'Avisos al acercarte al límite de una categoría', importance: n.Importance.High })
-    n.sendNotification({ ...(phone ? { ...LOOK, channelId: BUDGET_CHANNEL } : {}), title: 'Presupuesto', body: notices.map(x => x.text).join('\n') })
+    if (phone) await n.createChannel({ id: BUDGET_CHANNEL, name: t('Presupuesto'), description: t('Avisos al acercarte al límite de una categoría'), importance: n.Importance.High })
+    n.sendNotification({ ...(phone ? { ...LOOK, channelId: BUDGET_CHANNEL } : {}), title: t('Presupuesto'), body: notices.map(x => x.text).join('\n') })
     markShown(notices.flatMap(x => x.keys))
   })

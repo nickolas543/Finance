@@ -3,6 +3,7 @@ import { leftText, type BudgetRow } from '../domain/budget'
 import { addDays } from '../domain/dates'
 import type { ISODate } from '../domain/dates'
 import type { Bill } from '../domain/types'
+import { t } from '../i18n'
 
 export type Planned = { id: number; at: Date; title: string; body: string }
 
@@ -25,7 +26,7 @@ export function budgetNotices(rows: readonly BudgetRow[], month: string, shown: 
       const key = (level: string) => `budget:${r.category.id}:${month}:${r.budgetCents}:${level}`
       return r.level === 'over'
         ? { last: key('over'), keys: [key('near'), key('over')], text: `${leftText(r)} en ${r.category.name}.` }
-        : { last: key('near'), keys: [key('near')], text: `Ya usaste el ${r.pct} % en ${r.category.name}. ${leftText(r)}.` }
+        : { last: key('near'), keys: [key('near')], text: t('Ya usaste el {a} % en {b}. {c}.', { a: r.pct, b: r.category.name, c: leftText(r) }) }
     })
     .filter(n => !shown.has(n.last))
     .map(({ keys, text }) => ({ keys, text }))
@@ -46,7 +47,7 @@ export function schedulePlan(bills: readonly Bill[], today: ISODate, now: Date, 
     for (const r of remindersFor(bills, day)) {
       const at = new Date(`${day}T13:00:00Z`)
       if (at <= now) continue
-      out.push({ id: idOf(reminderKey(r.bill, r.daysLeft)), at, title: 'Pago por vencer', body: r.text })
+      out.push({ id: idOf(reminderKey(r.bill, r.daysLeft)), at, title: t('Pago por vencer'), body: r.text })
     }
   }
   return out

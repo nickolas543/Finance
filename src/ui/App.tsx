@@ -13,7 +13,9 @@ import { AppProvider, useApp, type AppCtx } from './AppContext'
 import { CloudGate, useCloud } from './CloudGate'
 import { Layout, More } from './Layout'
 import { PinGate } from './PinGate'
+import { useLang } from './components/LangPicker'
 import { appRoutes } from './routes'
+import { t } from '../i18n'
 
 const db = new FinanzasDB()
 const ctx: AppCtx = { db, repo: createRepo(db), today: () => todayLima() }
@@ -28,7 +30,7 @@ function Locked({ children }: { children: ReactNode }) {
   const { db } = useApp()
   const cloud = useCloud()
   const pin = useLiveQuery(async () => (await db.meta.get('pin')) ?? null, [db])
-  if (pin === undefined) return <p className="loading boot">Cargando…</p>
+  if (pin === undefined) return <p className="loading boot">{t('Cargando…')}</p>
   return (
     <PinGate
       stored={(pin?.value as StoredPin) ?? null}
@@ -42,6 +44,8 @@ function Locked({ children }: { children: ReactNode }) {
 
 function Boot() {
   const { db, repo } = useApp()
+  // Al cambiar de idioma todo se vuelve a dibujar; las pantallas se rearman sin pedir el PIN otra vez.
+  const lang = useLang()
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
@@ -53,12 +57,12 @@ function Boot() {
     })()
   }, [db, repo])
 
-  if (!ready) return <p className="loading boot">Cargando…</p>
+  if (!ready) return <p className="loading boot">{t('Cargando…')}</p>
 
   return (
     <CloudGate cloud={cloud} store={store}>
       <Locked>
-        <Routes>
+        <Routes key={lang}>
           <Route element={<Layout />}>
             {appRoutes(remoteParse)}
             <Route path="mas" element={<More />} />

@@ -7,6 +7,7 @@ import { seedAccount, seedCategories } from '../domain/seed'
 import { accountBalance, sortAccounts } from '../domain/accounts'
 import type { Account, Base, Bill, Category, Debt, DebtPayment, Draft, Kind, Movement, Transfer } from '../domain/types'
 import { TABLES, type FinanzasDB, type TableName } from './db'
+import { t } from '../i18n'
 
 export type QuickSave = { kind: Kind; amountCents: number; categoryId: string; description: string; date: ISODate; accountId?: string }
 
@@ -139,12 +140,12 @@ export function createRepo(db: FinanzasDB, clock: () => string = () => new Date(
     async startAccounts(s: Start, today: ISODate): Promise<void> {
       await db.transaction('rw', [db.accounts, db.movements, db.transfers, db.meta], async () => {
         const [first] = sortAccounts(await all<Account>('accounts'))
-        await setBalance({ ...first, name: 'Efectivo', type: 'cash', mainAt: clock() }, s.cash, today)
+        await setBalance({ ...first, name: t('Efectivo'), type: 'cash', mainAt: clock() }, s.cash, today)
         const add = (name: string, type: Account['type'], initialCents: number | null) =>
           initialCents === null ? null : put<Account>('accounts', { name, type, initialCents })
-        await add('Banco', 'bank', s.bank)
-        await add('Yape', 'wallet', s.wallet)
-        await add('Tarjeta de crédito', 'card', s.card === null ? null : -s.card)
+        await add(t('Banco'), 'bank', s.bank)
+        await add(t('Yape'), 'wallet', s.wallet)
+        await add(t('Tarjeta de crédito'), 'card', s.card === null ? null : -s.card)
       })
     },
 

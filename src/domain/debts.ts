@@ -1,5 +1,6 @@
 import type { ISODate } from './dates'
 import type { Debt, DebtPayment, Draft, Movement } from './types'
+import { t } from '../i18n'
 
 export type DebtStatus = 'vigente' | 'vencida' | 'pagada'
 
@@ -31,7 +32,7 @@ export function paymentToMovement(d: Debt, p: DebtPayment, debtsCategoryId: stri
     date: p.date,
     categoryId: iOwe ? debtsCategoryId : incomeCategoryId,
     accountId: p.accountId,
-    description: `${iOwe ? 'Abono a' : 'Cobro a'} ${d.counterparty}`,
+    description: `${iOwe ? t('Abono a') : t('Cobro a')} ${d.counterparty}`,
     rawText: null,
     source: 'form',
     debtPaymentId: p.id,

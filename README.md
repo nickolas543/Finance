@@ -16,7 +16,7 @@ Keeping track of a household means school fees, university, phone plans, utiliti
 
 In Finance you type or say a sentence such as **"gasté 50 soles en comida con Yape"** ("I spent 50 soles on food with Yape"). The app works out the amount, the category, the date and the account. From those entries it answers the questions that matter: how much is left, what is due next and how much can still be spent this month.
 
-It runs on Android and Windows, keeps working without internet, and syncs between devices when there is a connection. The interface is in Spanish and the amounts are in Peruvian soles.
+It runs on Android and Windows, keeps working without internet, and syncs between devices when there is a connection. The interface is in Spanish or English, and the amounts are in Peruvian soles.
 
 | Phone | Budget | Savings goals |
 | --- | --- | --- |
@@ -38,6 +38,10 @@ All the screenshots use sample data.
 | Pagos (Bills) | Recurring bills, calendar and reminders |
 | Reporte (Report) | A one-page A4 report to print or save as PDF |
 
+## Download
+
+The Android app (`.apk`) and the Windows installer (`-setup.exe`) are on the [latest release](https://github.com/nickolas543/Finance/releases/latest). New accounts get a 30-day free trial; after that the app needs a one-time activation code.
+
 ## Features
 
 - **Entries in plain language:** a local parser understands amounts, numbers written as words, dates such as "ayer" or "el lunes", categories and accounts.
@@ -47,6 +51,7 @@ All the screenshots use sample data.
 - **One-page report:** balance, indicators, accounts, budget, goals and debts always fit on a single A4 sheet.
 - **PIN lock:** a 4-digit PIN created once and kept with the account.
 - **Free trial and activation:** 30 days free, then a one-time activation code.
+- **Spanish and English:** the language is chosen in Settings or on the sign-in screen and changes instantly, report included.
 - **Your data is yours:** users can export their data or delete their account from the app.
 
 ![One-page monthly report](docs/images/report.png)
@@ -58,7 +63,8 @@ All the screenshots use sample data.
 - **The PIN is never stored.** Only a salted PBKDF2-SHA256 hash is kept.
 - **Money as integers.** Amounts are stored in cents to avoid rounding errors, and category percentages always add up to 100.
 - **Pure domain layer.** Dates, debts, budgets, goals and the sentence parser are plain TypeScript functions with no interface code.
-- **Tests.** 300 unit and component tests, plus 4 end-to-end tests. One of them fills the report with a heavy data set and checks that the PDF still has one page.
+- **Translations loaded on demand.** Spanish text is the key, so the Spanish app carries no dictionary. The English one is a separate 35 KB file loaded only when English is chosen, and a test fails if any text in the code has no translation.
+- **Tests.** 300+ unit and component tests, plus 4 end-to-end tests. One of them fills the report with a heavy data set and checks that the PDF still has one page.
 
 ## Tech stack
 

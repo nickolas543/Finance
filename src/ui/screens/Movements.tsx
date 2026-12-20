@@ -6,6 +6,7 @@ import type { Account, Category, Kind, Movement } from '../../domain/types'
 import { useApp, useRows } from '../AppContext'
 import { AccountField } from '../components/AccountField'
 import { Money } from '../components/Money'
+import { t } from '../../i18n'
 
 type KindFilter = 'all' | Kind
 
@@ -31,43 +32,43 @@ function Editor({ m, cats, onClose }: { m: Movement; cats: Category[]; onClose: 
   }
 
   return (
-    <section className="card" aria-label="Editar movimiento">
-      <h2>Editar {m.kind === 'expense' ? 'gasto' : 'ingreso'}</h2>
-      {m.rawText && <p className="muted">Escribiste: “{m.rawText}”</p>}
+    <section className="card" aria-label={t('Editar movimiento')}>
+      <h2>{t('Editar')}{' '}{m.kind === 'expense' ? 'gasto' : 'ingreso'}</h2>
+      {m.rawText && <p className="muted">{t('Escribiste: “')}{m.rawText}”</p>}
       <label className="field">
-        <span>Monto</span>
+        <span>{t('Monto')}</span>
         <input className="input" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} />
       </label>
       <label className="field">
-        <span>Descripción</span>
+        <span>{t('Descripción')}</span>
         <input className="input" value={description} onChange={e => setDescription(e.target.value)} />
       </label>
       <label className="field">
-        <span>Categoría del movimiento</span>
+        <span>{t('Categoría del movimiento')}</span>
         <select className="input" value={categoryId} onChange={e => setCategoryId(e.target.value)}>
           {cats.filter(c => c.kind === m.kind).map(c => (
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
         </select>
       </label>
-      <AccountField label={m.kind === 'expense' ? 'Pagaste con' : 'Entró a'} value={accountId} onChange={setAccountId} />
+      <AccountField label={m.kind === 'expense' ? t('Pagaste con') : t('Entró a')} value={accountId} onChange={setAccountId} />
       <label className="field">
-        <span>Fecha</span>
+        <span>{t('Fecha')}</span>
         <input className="input" type="date" value={date} onChange={e => setDate(e.target.value || date)} />
       </label>
       {confirming ? (
         <div className="card" style={{ background: 'var(--danger-soft)' }}>
-          <p>Este movimiento irá a la papelera. Podrás recuperarlo durante 30 días.</p>
+          <p>{t('Este movimiento irá a la papelera. Podrás recuperarlo durante 30 días.')}</p>
           <div className="actions">
-            <button type="button" className="btn btn--danger" onClick={() => void remove()}>Sí, eliminar</button>
-            <button type="button" className="btn" onClick={() => setConfirming(false)}>No</button>
+            <button type="button" className="btn btn--danger" onClick={() => void remove()}>{t('Sí, eliminar')}</button>
+            <button type="button" className="btn" onClick={() => setConfirming(false)}>{t('No')}</button>
           </div>
         </div>
       ) : (
         <div className="actions">
-          <button type="button" className="btn btn--primary" disabled={!cents} onClick={() => void save()}>Guardar cambios</button>
-          <button type="button" className="btn" onClick={onClose}>Cancelar</button>
-          <button type="button" className="btn btn--danger" onClick={() => setConfirming(true)}>Eliminar</button>
+          <button type="button" className="btn btn--primary" disabled={!cents} onClick={() => void save()}>{t('Guardar cambios')}</button>
+          <button type="button" className="btn" onClick={onClose}>{t('Cancelar')}</button>
+          <button type="button" className="btn btn--danger" onClick={() => setConfirming(true)}>{t('Eliminar')}</button>
         </div>
       )}
     </section>
@@ -85,7 +86,7 @@ export function Movements() {
   const [trash, setTrash] = useState(false)
   const [editing, setEditing] = useState<Movement | null>(null)
 
-  if (!movements) return <p className="loading">Cargando…</p>
+  if (!movements) return <p className="loading">{t('Cargando…')}</p>
   const catById = new Map(cats.map(c => [c.id, c]))
   const accountName = new Map(accounts.length > 1 ? accounts.map(a => [a.id, a.name]) : [])
 
@@ -106,23 +107,23 @@ export function Movements() {
 
   return (
     <section>
-      <h1>{trash ? 'Papelera' : 'Movimientos'}</h1>
+      <h1>{trash ? t('Papelera') : t('Movimientos')}</h1>
       <div className="tabs" role="tablist">
         {(['all', 'expense', 'income'] as const).map(k => (
           <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)}>
-            {k === 'all' ? 'Todos' : k === 'expense' ? 'Gastos' : 'Ingresos'}
+            {k === 'all' ? t('Todos') : k === 'expense' ? t('Gastos') : t('Ingresos')}
           </button>
         ))}
       </div>
       <div className="row" style={{ flexWrap: 'wrap', marginBottom: '0.5rem' }}>
         <label className="field grow">
-          <span>Buscar</span>
-          <input className="input" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Ej: taxi, pensión, 50" />
+          <span>{t('Buscar')}</span>
+          <input className="input" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder={t('Ej: taxi, pensión, 50')} />
         </label>
         <label className="field grow">
-          <span>Categoría</span>
+          <span>{t('Categoría')}</span>
           <select className="input" value={catId} onChange={e => setCatId(e.target.value)}>
-            <option value="">Todas</option>
+            <option value="">{t('Todas')}</option>
             {cats.map(c => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
@@ -132,9 +133,9 @@ export function Movements() {
 
       <div className="card">
         {shown.length === 0 ? (
-          <p className="empty">No hay movimientos con esos filtros.</p>
+          <p className="empty">{t('No hay movimientos con esos filtros.')}</p>
         ) : (
-          <ul className="list" aria-label="Movimientos">
+          <ul className="list" aria-label={t('Movimientos')}>
             {shown.map(m => {
               const c = catById.get(m.categoryId)
               return (
@@ -148,9 +149,9 @@ export function Movements() {
                     {m.kind === 'income' ? '+' : '−'}<Money cents={m.amountCents} />
                   </span>
                   {trash ? (
-                    <button type="button" className="btn btn--small" onClick={() => void repo.restore('movements', m.id)}>Restaurar</button>
+                    <button type="button" className="btn btn--small" onClick={() => void repo.restore('movements', m.id)}>{t('Restaurar')}</button>
                   ) : (
-                    <button type="button" className="btn btn--small" aria-label={`Editar ${m.description}`} onClick={() => setEditing(m)}>Editar</button>
+                    <button type="button" className="btn btn--small" aria-label={t('Editar {a}', { a: m.description })} onClick={() => setEditing(m)}>{t('Editar')}</button>
                   )}
                 </li>
               )
@@ -159,7 +160,7 @@ export function Movements() {
         )}
       </div>
       <button type="button" className="btn" onClick={() => setTrash(t => !t)}>
-        {trash ? '← Volver a movimientos' : `Papelera (${trashCount})`}
+        {trash ? '← Volver a movimientos' : t('Papelera ({a})', { a: trashCount })}
       </button>
     </section>
   )

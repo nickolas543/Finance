@@ -7,6 +7,7 @@ import type { Category, Movement } from '../../domain/types'
 import { useApp, useRows } from '../AppContext'
 import { BudgetBar } from '../components/BudgetBar'
 import { Money } from '../components/Money'
+import { t } from '../../i18n'
 
 function LimitForm({ category, usual, onDone }: { category: Category; usual: number | null; onDone: () => void }) {
   const { repo } = useApp()
@@ -23,20 +24,20 @@ function LimitForm({ category, usual, onDone }: { category: Category; usual: num
   }
 
   return (
-    <form onSubmit={submit} className="budget__form" aria-label={`Límite de ${category.name}`}>
+    <form onSubmit={submit} className="budget__form" aria-label={t('Límite de {a}', { a: category.name })}>
       <label className="field">
-        <span>Límite al mes para {category.name}</span>
-        <input className="input" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} placeholder="Ej: 600" autoComplete="off" autoFocus />
+        <span>{t('Límite al mes para')}{' '}{category.name}</span>
+        <input className="input" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} placeholder={t('Ej: 600')} autoComplete="off" autoFocus />
       </label>
       {usual !== null && usual !== cents && (
         <button type="button" className="chip budget__usual" onClick={() => setAmount((usual / 100).toFixed(2))}>
-          Usar lo habitual: {formatPEN(usual)}
+          {t('Usar lo habitual:')}{' '}{formatPEN(usual)}
         </button>
       )}
       <div className="actions">
-        <button type="submit" className="btn btn--small btn--primary" disabled={!cents}>Guardar</button>
-        <button type="button" className="btn btn--small" onClick={onDone}>Cancelar</button>
-        {!!category.budgetCents && <button type="button" className="btn btn--small btn--danger" onClick={() => void save(null)}>Quitar límite</button>}
+        <button type="submit" className="btn btn--small btn--primary" disabled={!cents}>{t('Guardar')}</button>
+        <button type="button" className="btn btn--small" onClick={onDone}>{t('Cancelar')}</button>
+        {!!category.budgetCents && <button type="button" className="btn btn--small btn--danger" onClick={() => void save(null)}>{t('Quitar límite')}</button>}
       </div>
     </form>
   )
@@ -47,11 +48,11 @@ function WithLimit({ row, onEdit }: { row: BudgetRow; onEdit: () => void }) {
     <div className="budget">
       <div className="budget__head">
         <p className="list__title">{row.category.name}</p>
-        <button type="button" className="btn btn--small" onClick={onEdit} aria-label={`Cambiar límite de ${row.category.name}`}>Cambiar</button>
+        <button type="button" className="btn btn--small" onClick={onEdit} aria-label={t('Cambiar límite de {a}', { a: row.category.name })}>{t('Cambiar')}</button>
       </div>
-      <BudgetBar usage={row} label={`Presupuesto de ${row.category.name}`} />
+      <BudgetBar usage={row} label={t('Presupuesto de {a}', { a: row.category.name })} />
       <p className="budget__foot">
-        <span><Money cents={row.spentCents} /> de <Money cents={row.budgetCents} /></span>
+        <span><Money cents={row.spentCents} /> {t('de')} <Money cents={row.budgetCents} /></span>
         <b className={`level--${row.level}`}>{leftText(row)}</b>
       </p>
     </div>
@@ -63,7 +64,7 @@ export function Budgets() {
   const movements = useRows<Movement>('movements')
   const cats = useRows<Category>('categories')
   const [editing, setEditing] = useState<string | null>(null)
-  if (!movements || !cats) return <p className="loading">Cargando…</p>
+  if (!movements || !cats) return <p className="loading">{t('Cargando…')}</p>
 
   const month = periodOf(today(), 'month')
   const rows = budgetRows(movements, cats, month)
@@ -74,26 +75,26 @@ export function Budgets() {
 
   return (
     <section>
-      <h1>Presupuesto</h1>
+      <h1>{t('Presupuesto')}</h1>
       {total ? (
-        <div className="card" aria-label="Presupuesto total">
-          <h2>Total de {monthName(month.index)}</h2>
-          <p className="budget__total"><Money cents={total.spentCents} /> <small>de <Money cents={total.budgetCents} /></small></p>
-          <BudgetBar usage={total} label="Presupuesto total" />
+        <div className="card" aria-label={t('Presupuesto total')}>
+          <h2>{t('Total de')}{' '}{monthName(month.index)}</h2>
+          <p className="budget__total"><Money cents={total.spentCents} /> <small>{t('de')} <Money cents={total.budgetCents} /></small></p>
+          <BudgetBar usage={total} label={t('Presupuesto total')} />
           <p className="budget__foot">
             <b className={`level--${total.level}`}>{leftText(total)}</b>
-            <span>{daysLeft === 0 ? 'Hoy termina el mes' : daysLeft === 1 ? 'Falta 1 día' : `Faltan ${daysLeft} días`}</span>
+            <span>{daysLeft === 0 ? t('Hoy termina el mes') : daysLeft === 1 ? t('Falta 1 día') : t('Faltan {a} días', { a: daysLeft })}</span>
           </p>
         </div>
       ) : (
-        <p className="budget__intro">Ponle un límite mensual a las categorías que quieras cuidar. Te avisamos al llegar al 80 % y si te pasas.</p>
+        <p className="budget__intro">{t('Ponle un límite mensual a las categorías que quieras cuidar. Te avisamos al llegar al 80 % y si te pasas.')}</p>
       )}
 
       <div className="grid grid--2 grid--top">
         {rows.length > 0 && (
           <div className="card">
-            <h2>Con límite</h2>
-            <ul className="list" aria-label="Categorías con límite">
+            <h2>{t('Con límite')}</h2>
+            <ul className="list" aria-label={t('Categorías con límite')}>
               {rows.map(r => <li key={r.category.id}>{editing === r.category.id ? form(r.category) : <WithLimit row={r} onEdit={() => setEditing(r.category.id)} />}</li>)}
             </ul>
           </div>
@@ -101,8 +102,8 @@ export function Budgets() {
 
         {free.length > 0 && (
           <div className="card">
-            <h2>Sin límite</h2>
-            <ul className="list" aria-label="Categorías sin límite">
+            <h2>{t('Sin límite')}</h2>
+            <ul className="list" aria-label={t('Categorías sin límite')}>
               {free.map(c => {
                 const usual = usualMonthly(movements, c.id, month)
                 return (
@@ -111,9 +112,9 @@ export function Budgets() {
                       <>
                         <div className="list__main">
                           <p className="list__title">{c.name}</p>
-                          {usual !== null && <p className="list__sub">Sueles gastar {formatPEN(usual)}</p>}
+                          {usual !== null && <p className="list__sub">{t('Sueles gastar')}{' '}{formatPEN(usual)}</p>}
                         </div>
-                        <button type="button" className="btn btn--small" onClick={() => setEditing(c.id)} aria-label={`Poner límite a ${c.name}`}>Poner límite</button>
+                        <button type="button" className="btn btn--small" onClick={() => setEditing(c.id)} aria-label={t('Poner límite a {a}', { a: c.name })}>{t('Poner límite')}</button>
                       </>
                     )}
                   </li>

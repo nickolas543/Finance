@@ -14,6 +14,7 @@ import { useApp, useRows } from '../AppContext'
 import { useAccountChoices } from '../hooks/useAccounts'
 import { useSpeech } from '../hooks/useSpeech'
 import { Icon } from '../components/Icon'
+import { locale, t } from '../../i18n'
 
 export type RemoteParse = (text: string, cats: Category[], today: string) => Promise<ParsedEntry | null>
 
@@ -83,10 +84,10 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
     actions.current?.scrollIntoView?.({ block: 'end' })
   }, [confirming])
 
-  const speech = useSpeech(t => {
-    setText(t)
-    void interpret(t)
-  })
+  const speech = useSpeech(heard => {
+    setText(heard)
+    void interpret(heard)
+  }, locale())
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -120,11 +121,11 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
       const b = budgetOf(all, cat, month)
       setDone(
         b
-          ? { text: `Guardado. Llevas ${formatPEN(b.spentCents)} de ${formatPEN(b.budgetCents)} en ${cat.name} este mes. ${leftText(b)}.${left}`, level: b.level }
-          : { text: `Guardado. Llevas ${formatPEN(categoryTotal(all, cat.id, month))} en ${cat.name} este mes.${left}`, level: 'ok' },
+          ? { text: t('Guardado. Llevas {a} de {b} en {c} este mes. {d}.{e}', { a: formatPEN(b.spentCents), b: formatPEN(b.budgetCents), c: cat.name, d: leftText(b), e: left }), level: b.level }
+          : { text: t('Guardado. Llevas {a} en {b} este mes.{c}', { a: formatPEN(categoryTotal(all, cat.id, month)), b: cat.name, c: left }), level: 'ok' },
       )
     } else {
-      setDone({ text: `Guardado: ingreso de ${amount} en ${cat.name}.${left}`, level: 'ok' })
+      setDone({ text: t('Guardado: ingreso de {a} en {b}.{c}', { a: amount, b: cat.name, c: left }), level: 'ok' })
     }
     setDraft(null)
     setText('')
@@ -135,44 +136,44 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
 
   return (
     <section>
-      <h1>Registrar</h1>
+      <h1>{t('Registrar')}</h1>
       <form onSubmit={submit} className="quick__box">
-        <label htmlFor="quick" className="sr-only">¿Qué gastaste o recibiste?</label>
+        <label htmlFor="quick" className="sr-only">{t('¿Qué gastaste o recibiste?')}</label>
         <input
           id="quick"
           ref={input}
           className="quick__input"
           value={text}
           onChange={e => setText(e.target.value)}
-          placeholder="Ej: 50 soles comida"
+          placeholder={t('Ej: 50 soles comida')}
           autoComplete="off"
           enterKeyHint="go"
           autoFocus
         />
         {speech.supported && (
-          <button type="button" className="quick__mic" onClick={speech.start} aria-pressed={speech.listening} aria-label="Dictar">
+          <button type="button" className="quick__mic" onClick={speech.start} aria-pressed={speech.listening} aria-label={t('Dictar')}>
             <Icon name="mic" />
           </button>
         )}
-        <button type="submit" className="quick__send" aria-label="Interpretar">
+        <button type="submit" className="quick__send" aria-label={t('Interpretar')}>
           <Icon name="send" />
         </button>
       </form>
-      <p className="quick__hint">Escribe o dicta como lo dirías: “ayer 12,50 menú”, “pensión 850”, “me pagaron el sueldo 3,500”{accounts.length > 0 && ', “50 comida con Yape”'}.</p>
+      <p className="quick__hint">{t('Escribe o dicta como lo dirías: “ayer 12,50 menú”, “pensión 850”, “me pagaron el sueldo 3,500”')}{accounts.length > 0 && ', “50 comida con Yape”'}.</p>
 
-      {thinking && <p className="muted">Entendiendo la frase…</p>}
+      {thinking && <p className="muted">{t('Entendiendo la frase…')}</p>}
       {done && <p className={`done done--${done.level}`} role="status"><Icon name={done.level === 'ok' ? 'check' : 'alert'} />{done.text.replaceAll('S/ ', 'S/\u00a0')}</p>}
 
       {draft && (
-        <div className="card" aria-label="Confirmar registro">
+        <div className="card" aria-label={t('Confirmar registro')}>
           <div className="tabs" role="tablist">
-            <button type="button" role="tab" aria-selected={draft.kind === 'expense'} onClick={() => setKind('expense')}>Gasto</button>
-            <button type="button" role="tab" aria-selected={draft.kind === 'income'} onClick={() => setKind('income')}>Ingreso</button>
+            <button type="button" role="tab" aria-selected={draft.kind === 'expense'} onClick={() => setKind('expense')}>{t('Gasto')}</button>
+            <button type="button" role="tab" aria-selected={draft.kind === 'income'} onClick={() => setKind('income')}>{t('Ingreso')}</button>
           </div>
           <p className="confirm__amount">{draft.amountCents ? formatPEN(draft.amountCents) : 'S/ —'}</p>
           <div className="row">
             <label className="field grow">
-              <span>Monto</span>
+              <span>{t('Monto')}</span>
               <input
                 className="input"
                 inputMode="decimal"
@@ -181,11 +182,11 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
               />
             </label>
             <label className="field grow">
-              <span>Fecha</span>
+              <span>{t('Fecha')}</span>
               <input className="input" type="date" value={draft.date} max={today()} onChange={e => setDraft({ ...draft, date: e.target.value || draft.date })} />
             </label>
           </div>
-          <p className="field"><span>Categoría</span></p>
+          <p className="field"><span>{t('Categoría')}</span></p>
           <div className="chips" style={{ marginBottom: '1rem' }}>
             {kindCats.map(c => (
               <button key={c.id} type="button" className="chip" aria-pressed={c.id === draft.categoryId} onClick={() => setDraft({ ...draft, categoryId: c.id })}>
@@ -195,7 +196,7 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
           </div>
           {accounts.length > 0 && (
             <>
-              <p className="field"><span>{draft.kind === 'expense' ? 'Pagaste con' : 'Entró a'}</span></p>
+              <p className="field"><span>{draft.kind === 'expense' ? t('Pagaste con') : t('Entró a')}</span></p>
               <div className="chips" style={{ marginBottom: '1rem' }}>
                 {accounts.map((a, i) => (
                   <button key={a.id} type="button" className="chip" aria-pressed={draft.accountId ? a.id === draft.accountId : i === 0} onClick={() => setDraft({ ...draft, accountId: a.id })}>
@@ -206,14 +207,14 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
             </>
           )}
           <label className="field">
-            <span>Descripción</span>
+            <span>{t('Descripción')}</span>
             <input className="input" value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} />
           </label>
           <div className="actions confirm__actions" ref={actions}>
             <button type="button" className="btn btn--primary grow" disabled={!draft.amountCents || !draft.categoryId} onClick={() => void save()}>
-              Guardar
+              {t('Guardar')}
             </button>
-            <button type="button" className="btn" onClick={() => setDraft(null)}>Cancelar</button>
+            <button type="button" className="btn" onClick={() => setDraft(null)}>{t('Cancelar')}</button>
           </div>
         </div>
       )}

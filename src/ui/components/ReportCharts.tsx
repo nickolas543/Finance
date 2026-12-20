@@ -1,5 +1,6 @@
 import { monthName, type Period } from '../../domain/dates'
 import { formatPEN } from '../../domain/money'
+import { t } from '../../i18n'
 
 /** Gráficas del reporte A4, en SVG puro para que impriman nítidas. */
 const NAVY = '#0b2552'
@@ -36,7 +37,7 @@ export function BalanceChart({ incomeCents, expenseCents, maxCents }: { incomeCe
       </g>
     )
   return (
-    <svg width="100%" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Ingresos ${formatPEN(incomeCents)}, gastos ${formatPEN(expenseCents)}`}>
+    <svg width="100%" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('Ingresos {a}, gastos {b}', { a: formatPEN(incomeCents), b: formatPEN(expenseCents) })}>
       {ticks.map(t => (
         <g key={t}>
           <line x1={left} x2={W} y1={y(t)} y2={y(t)} stroke={t === 0 ? MUTED : '#e3e8f1'} strokeWidth={t === 0 ? 0.8 : 0.6} />
@@ -46,8 +47,8 @@ export function BalanceChart({ incomeCents, expenseCents, maxCents }: { incomeCe
       {bar(left + 12, 0, incomeCents, NAVY, '#fff', 'ingresos')}
       {bar(left + 12 + barW, 0, expenseCents, BLUE, '#fff', 'gastos')}
       {bar(left + 12 + barW, expenseCents, expenseCents + saved, GREY, INK, 'queda')}
-      <text x={left + 12 + barW / 2} y={H - 5} textAnchor="middle" fontSize="9.5" fontWeight="600" fill={INK}>Ingresos</text>
-      <text x={left + 12 + barW * 1.5} y={H - 5} textAnchor="middle" fontSize="9.5" fontWeight="600" fill={INK}>{saved > 0 ? 'Gastos y saldo' : 'Gastos'}</text>
+      <text x={left + 12 + barW / 2} y={H - 5} textAnchor="middle" fontSize="9.5" fontWeight="600" fill={INK}>{t('Ingresos')}</text>
+      <text x={left + 12 + barW * 1.5} y={H - 5} textAnchor="middle" fontSize="9.5" fontWeight="600" fill={INK}>{saved > 0 ? t('Gastos y saldo') : t('Gastos')}</text>
     </svg>
   )
 }
@@ -98,7 +99,7 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
   const line = (k: 'incomeCents' | 'expenseCents') => data.map((d, i) => `${i ? 'L' : 'M'}${x(i)} ${y(d[k])}`).join('')
   return (
     <>
-      <p className="rp-legend"><span><i style={{ background: NAVY }} />Ingresos</span><span><i style={{ background: '#86a8e0' }} />Gastos</span></p>
+      <p className="rp-legend"><span><i style={{ background: NAVY }} />{t('Ingresos')}</span><span><i style={{ background: '#86a8e0' }} />{t('Gastos')}</span></p>
       <svg width="100%" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
         {ticks.map(t => (
           <g key={t}>
@@ -117,8 +118,8 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
           </g>
         ))}
       </svg>
-      <ul className="sr-only" aria-label="Ingresos y gastos de los últimos 6 meses">
-        {data.map(d => <li key={`${d.period.year}-${d.period.index}`}>{monthName(d.period.index)}: ingresos {formatPEN(d.incomeCents)}, gastos {formatPEN(d.expenseCents)}</li>)}
+      <ul className="sr-only" aria-label={t('Ingresos y gastos de los últimos 6 meses')}>
+        {data.map(d => <li key={`${d.period.year}-${d.period.index}`}>{t('{mes}: ingresos {a}, gastos {b}', { mes: monthName(d.period.index), a: formatPEN(d.incomeCents), b: formatPEN(d.expenseCents) })}</li>)}
       </ul>
     </>
   )

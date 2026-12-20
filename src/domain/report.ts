@@ -1,6 +1,7 @@
 import { daysBetween, isWithin, lastNMonths, monthName, periodRange, previousPeriod, type ISODate, type Period } from './dates'
 import { periodSummary, type Summary } from './stats'
 import type { Category, Debt, DebtPayment, Kind, Movement } from './types'
+import { t } from '../i18n'
 
 export type ReportColumn = { label: string; period: Period }
 /** cents[i] corresponde a la columna i. */
@@ -11,7 +12,7 @@ const capital = (s: string) => s[0].toUpperCase() + s.slice(1)
 /** Mes → ese mes y los dos anteriores; trimestre → sus tres meses; año → sus cuatro trimestres. */
 export function reportColumns(p: Period): ReportColumn[] {
   if (p.kind === 'year')
-    return [1, 2, 3, 4].map(q => ({ label: `Trimestre ${q}`, period: { kind: 'quarter', year: p.year, index: q } }))
+    return [1, 2, 3, 4].map(q => ({ label: t('Trimestre {a}', { a: q }), period: { kind: 'quarter', year: p.year, index: q } }))
   const end: Period = { kind: 'month', year: p.year, index: p.kind === 'month' ? p.index : p.index * 3 }
   return lastNMonths(end, 3).map(period => ({ label: capital(monthName(period.index)), period }))
 }
@@ -25,7 +26,7 @@ export function reportRows(ms: readonly Movement[], cats: readonly Category[], c
     if (m.deletedAt !== null || m.kind !== kind) continue
     const i = ranges.findIndex(r => isWithin(m.date, r))
     if (i < 0) continue
-    const row = byCat.get(m.categoryId) ?? { id: m.categoryId, name: names.get(m.categoryId) ?? 'Sin categoría', cents: cols.map(() => 0) }
+    const row = byCat.get(m.categoryId) ?? { id: m.categoryId, name: names.get(m.categoryId) ?? t('Sin categoría'), cents: cols.map(() => 0) }
     row.cents[i] += m.amountCents
     byCat.set(m.categoryId, row)
   }
@@ -33,7 +34,7 @@ export function reportRows(ms: readonly Movement[], cats: readonly Category[], c
   const rows = [...byCat.values()].sort((a, b) => sum(b) - sum(a) || a.name.localeCompare(b.name))
   if (rows.length <= max) return rows
   const rest = rows.slice(max - 1)
-  return [...rows.slice(0, max - 1), { id: 'other', name: 'Otras', cents: cols.map((_, i) => rest.reduce((a, r) => a + r.cents[i], 0)) }]
+  return [...rows.slice(0, max - 1), { id: 'other', name: t('Otras'), cents: cols.map((_, i) => rest.reduce((a, r) => a + r.cents[i], 0)) }]
 }
 
 /** Lo que debía la casa al terminar ese día. */

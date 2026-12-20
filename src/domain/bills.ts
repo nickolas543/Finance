@@ -1,6 +1,7 @@
 import { daysBetween, nextDueDate, type ISODate } from './dates'
 import { formatPEN } from './money'
 import type { Bill, Draft, Movement } from './types'
+import { t } from '../i18n'
 
 const pending = (b: Bill) => b.deletedAt === null && b.status === 'pending'
 
@@ -39,7 +40,7 @@ export function markBillPaid(
 }
 
 function reminderText(b: Bill, daysLeft: number): string {
-  const when = daysLeft === 0 ? 'Hoy vence' : daysLeft === 1 ? 'Mañana vence' : `En ${daysLeft} días vence`
+  const when = daysLeft === 0 ? t('Hoy vence') : daysLeft === 1 ? t('Mañana vence') : t('En {a} días vence', { a: daysLeft })
   return `${when} ${b.concept} · ${formatPEN(b.amountCents)}`
 }
 

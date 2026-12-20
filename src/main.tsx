@@ -5,6 +5,7 @@ import App from './ui/App'
 import { Intro } from './ui/Intro'
 import { introOn } from './ui/introSetting'
 import { inTauri } from './notify/native'
+import { initLang } from './i18n'
 
 // Copia para usar la web sin internet. La app instalada ya trae sus archivos: ahí solo mostraría una versión vieja al actualizar.
 if (import.meta.env.PROD && !inTauri() && 'serviceWorker' in navigator)
@@ -12,9 +13,11 @@ if (import.meta.env.PROD && !inTauri() && 'serviceWorker' in navigator)
 
 if (!introOn()) document.documentElement.classList.add('calm')
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-    <Intro />
-  </StrictMode>,
+void initLang().then(() =>
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+      <Intro />
+    </StrictMode>,
+  ),
 )

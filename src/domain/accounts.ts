@@ -1,13 +1,14 @@
+import { t, tk } from '../i18n'
 import type { ISODate } from './dates'
 import { formatPEN, parseAmountToCents, sumCents } from './money'
 import { normalize } from './parser/normalize'
 import type { Account, Movement, Transfer } from './types'
 
 export const ACCOUNT_TYPES: [Account['type'], string][] = [
-  ['cash', 'Efectivo'],
-  ['bank', 'Banco o tarjeta de débito'],
-  ['wallet', 'Yape, Plin u otra billetera'],
-  ['card', 'Tarjeta de crédito'],
+  ['cash', tk('Efectivo')],
+  ['bank', tk('Banco o tarjeta de débito')],
+  ['wallet', tk('Yape, Plin u otra billetera')],
+  ['card', tk('Tarjeta de crédito')],
 ]
 const TYPE_ORDER = ACCOUNT_TYPES.map(([t]) => t)
 
@@ -15,7 +16,7 @@ const TYPE_ORDER = ACCOUNT_TYPES.map(([t]) => t)
 export const SEED_NAME = 'Principal'
 
 /** La cuenta que nació con la app y que nadie configuró todavía. */
-export const isSeed = (a: Account) => a.name === SEED_NAME && a.type === 'cash' && a.initialCents === 0 && !a.mainAt
+export const isSeed = (a: Account) => (a.name === SEED_NAME || a.name === t(SEED_NAME)) && a.type === 'cash' && a.initialCents === 0 && !a.mainAt
 
 /** La principal primero (marca más reciente; si no hay, la más antigua) y el resto por tipo y nombre. */
 export function sortAccounts(accounts: readonly Account[]): Account[] {

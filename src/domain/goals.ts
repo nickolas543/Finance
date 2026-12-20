@@ -1,6 +1,7 @@
 import { isWithin, periodOf, periodRange, type ISODate } from './dates'
 import { formatPEN, sumCents } from './money'
 import type { Goal, GoalDeposit } from './types'
+import { t } from '../i18n'
 
 export type GoalStatus = {
   goal: Goal
@@ -61,11 +62,11 @@ export function goalsThisMonth(goals: readonly Goal[], deposits: readonly GoalDe
 
 /** Qué hacer ahora con la meta, en una frase. */
 export function goalAdvice(s: GoalStatus): string {
-  if (s.state === 'done') return '¡Meta cumplida!'
-  if (s.state === 'late') return `La fecha ya pasó. Te faltan ${formatPEN(s.leftCents)}.`
-  if (s.monthlyCents === null) return `Te faltan ${formatPEN(s.leftCents)}. Separa cuando puedas.`
-  if (s.dueNowCents === 0) return 'Ya separaste lo de este mes.'
-  if (s.months === 1) return `Separa ${formatPEN(s.dueNowCents)} este mes para llegar.`
-  if (s.dueNowCents < s.monthlyCents) return `Este mes te falta separar ${formatPEN(s.dueNowCents)}.`
-  return `Separa ${formatPEN(s.monthlyCents)} al mes para llegar.`
+  if (s.state === 'done') return t('¡Meta cumplida!')
+  if (s.state === 'late') return t('La fecha ya pasó. Te faltan {a}.', { a: formatPEN(s.leftCents) })
+  if (s.monthlyCents === null) return t('Te faltan {a}. Separa cuando puedas.', { a: formatPEN(s.leftCents) })
+  if (s.dueNowCents === 0) return t('Ya separaste lo de este mes.')
+  if (s.months === 1) return t('Separa {a} este mes para llegar.', { a: formatPEN(s.dueNowCents) })
+  if (s.dueNowCents < s.monthlyCents) return t('Este mes te falta separar {a}.', { a: formatPEN(s.dueNowCents) })
+  return t('Separa {a} al mes para llegar.', { a: formatPEN(s.monthlyCents) })
 }

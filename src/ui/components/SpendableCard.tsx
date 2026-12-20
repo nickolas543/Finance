@@ -3,6 +3,7 @@ import { monthName } from '../../domain/dates'
 import { formatPEN } from '../../domain/money'
 import type { Spendable } from '../../domain/spendable'
 import { Money } from './Money'
+import { t } from '../../i18n'
 
 type Props = {
   data: Spendable
@@ -18,30 +19,30 @@ export function SpendableCard({ data, haveCents, fromAccounts, cardDebtCents }: 
   const [, m, d] = until.split('-').map(Number)
   const short = freeCents < 0
   return (
-    <div className="card" aria-label="Cuánto puedes gastar">
-      <h2>{short ? (goalsCents > 0 ? 'Te falta para tus pagos y metas' : 'Te falta para los pagos de este mes') : 'Puedes gastar'}</h2>
+    <div className="card" aria-label={t('Cuánto puedes gastar')}>
+      <h2>{short ? (goalsCents > 0 ? t('Te falta para tus pagos y metas') : t('Te falta para los pagos de este mes')) : t('Puedes gastar')}</h2>
       <p className={`budget__total${short ? ' neg' : ''}`}><Money cents={Math.abs(freeCents)} /></p>
       {freeCents > 0 && (
         <p className="spend__day">
-          {daysLeft === 1 ? 'Hoy es el último día del mes.' : <>Unos <b>{formatPEN(perDayCents)} por día</b> hasta el {d} de {monthName(m)}.</>}
+          {daysLeft === 1 ? t('Hoy es el último día del mes.') : <>{t('Unos')}{' '}<b>{formatPEN(perDayCents)}{' '}{t('por día')}</b>{' '}{t('hasta el')}{' '}{t('{d} de {mes}', { d, mes: monthName(m) })}.</>}
         </p>
       )}
       <dl className="spend">
-        <div><dt>{fromAccounts ? 'Tienes' : 'Te queda de lo que anotaste'}</dt><dd><Money cents={haveCents} /></dd></div>
+        <div><dt>{fromAccounts ? t('Tienes') : t('Te queda de lo que anotaste')}</dt><dd><Money cents={haveCents} /></dd></div>
         <div>
-          <dt><Link to="/pagos">{bills.count === 0 ? 'Sin pagos pendientes este mes' : bills.count === 1 ? '1 pago que falta' : `${bills.count} pagos que faltan`}</Link></dt>
+          <dt><Link to="/pagos">{bills.count === 0 ? t('Sin pagos pendientes este mes') : bills.count === 1 ? '1 pago que falta' : t('{a} pagos que faltan', { a: bills.count })}</Link></dt>
           {bills.count > 0 && <dd>−<Money cents={bills.cents} /></dd>}
         </div>
         {debts.cents > 0 && (
           <div>
-            <dt><Link to="/deudas">{debts.count === 1 ? '1 deuda que vence' : `${debts.count} deudas que vencen`}</Link></dt>
+            <dt><Link to="/deudas">{debts.count === 1 ? '1 deuda que vence' : t('{a} deudas que vencen', { a: debts.count })}</Link></dt>
             <dd>−<Money cents={debts.cents} /></dd>
           </div>
         )}
-        {goalsCents > 0 && <div><dt><Link to="/metas">Separado para metas</Link></dt><dd>−<Money cents={goalsCents} /></dd></div>}
+        {goalsCents > 0 && <div><dt><Link to="/metas">{t('Separado para metas')}</Link></dt><dd>−<Money cents={goalsCents} /></dd></div>}
       </dl>
-      {nextMonthCents > 0 && <p className="level--near spend__note">Guarda {formatPEN(nextMonthCents)}: vencen en los primeros días del próximo mes.</p>}
-      {cardDebtCents > 0 && <p className="list__sub spend__note">No descuenta los {formatPEN(cardDebtCents)} que debes en tarjetas de crédito.</p>}
+      {nextMonthCents > 0 && <p className="level--near spend__note">{t('Guarda {a}: vencen en los primeros días del próximo mes.', { a: formatPEN(nextMonthCents) })}</p>}
+      {cardDebtCents > 0 && <p className="list__sub spend__note">{t('No descuenta los {a} que debes en tarjetas de crédito.', { a: formatPEN(cardDebtCents) })}</p>}
     </div>
   )
 }

@@ -23,6 +23,7 @@ const PATHS = {
   send: 'M5 12h13M13 6l6 6-6 6',
   back: 'M15 5l-7 7 7 7',
   check: 'M5 12.5l4.5 4.5L19 7.5',
+  chat: 'M12 3.75a8.25 8.25 0 0 0-7.1 12.45L3.75 20.25l4.2-1.1A8.25 8.25 0 1 0 12 3.75ZM9 9.5c.2 1.9 2.6 4.4 5.5 5l1-1.2-1.6-.9-.8.8c-.9-.4-1.9-1.4-2.3-2.3l.8-.8-.9-1.6z',
 } as const
 
 export type IconName = keyof typeof PATHS

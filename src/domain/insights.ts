@@ -1,11 +1,12 @@
 import { formatPEN } from './money'
 import type { CategoryRow, Summary } from './stats'
+import { pct, t } from '../i18n'
 
-const fmtPct = (n: number) => `${String(n).replace('.', ',')} %`
+const fmtPct = pct
 
 /** Hasta 3 frases: mayor cambio vs periodo anterior, categoría principal y saldo. */
 export function summarySentences(rows: readonly CategoryRow[], cur: Summary, periodLabel: string, prevLabel: string): string[] {
-  if (rows.length === 0 && cur.incomeCents === 0 && cur.expenseCents === 0) return [`Aún no hay movimientos en ${periodLabel}.`]
+  if (rows.length === 0 && cur.incomeCents === 0 && cur.expenseCents === 0) return [t('Aún no hay movimientos en {a}.', { a: periodLabel })]
 
   const out: string[] = []
   const change = rows
@@ -13,13 +14,14 @@ export function summarySentences(rows: readonly CategoryRow[], cur: Summary, per
     .sort((a, b) => Math.abs(b.changePct!) - Math.abs(a.changePct!))[0]
   if (change) {
     const c = change.changePct!
-    out.push(`Gastaste ${Math.abs(c)} % ${c > 0 ? 'más' : 'menos'} en ${change.name} que en ${prevLabel}.`)
+    const v = { a: Math.abs(c), c: change.name, d: prevLabel }
+    out.push(c > 0 ? t('Gastaste {a} % más en {c} que en {d}.', v) : t('Gastaste {a} % menos en {c} que en {d}.', v))
   }
-  if (rows[0]) out.push(`Tu mayor gasto fue ${rows[0].name}: ${fmtPct(rows[0].pct)} del total.`)
+  if (rows[0]) out.push(t('Tu mayor gasto fue {a}: {b} del total.', { a: rows[0].name, b: fmtPct(rows[0].pct) }))
   out.push(
     cur.balanceCents >= 0
-      ? `En ${periodLabel} te quedan ${formatPEN(cur.balanceCents)} después de gastos.`
-      : `En ${periodLabel} gastaste ${formatPEN(-cur.balanceCents)} más de lo que ingresó.`,
+      ? t('En {a} te quedan {b} después de gastos.', { a: periodLabel, b: formatPEN(cur.balanceCents) })
+      : t('En {a} gastaste {b} más de lo que ingresó.', { a: periodLabel, b: formatPEN(-cur.balanceCents) }),
   )
   return out
 }

@@ -1,7 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { hashPin, verifyPin, type StoredPin } from '../security/pin'
 import { Mark } from './components/Icon'
-import { AUTH_ERRORS } from './Login'
+import { authError } from './Login'
+import { t } from '../i18n'
 
 const LEN = 4
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫']
@@ -30,7 +31,7 @@ export function PinGate({ stored, onCreate, recovery, children }: Props) {
     )
 
   const creating = stored === null || renewing
-  const title = creating ? (first === null ? 'Crea tu PIN de 4 dígitos' : 'Repite tu PIN') : 'Ingresa tu PIN'
+  const title = creating ? (first === null ? t('Crea tu PIN de 4 dígitos') : t('Repite tu PIN')) : t('Ingresa tu PIN')
 
   async function complete(pin: string) {
     setBusy(true)
@@ -43,7 +44,7 @@ export function PinGate({ stored, onCreate, recovery, children }: Props) {
         setUnlocked(true)
       } else {
         setFirst(null)
-        setError('Los PIN no coinciden. Empieza de nuevo.')
+        setError(t('Los PIN no coinciden. Empieza de nuevo.'))
       }
     } else if (await verifyPin(pin, stored)) {
       setUnlocked(true)
@@ -64,9 +65,9 @@ export function PinGate({ stored, onCreate, recovery, children }: Props) {
 
   return (
     <main className="pin">
-      <p className="pin__brand"><Mark size={30} /> Finance</p>
+      <p className="pin__brand"><Mark size={30} />{' '}{t('Finance')}</p>
       <h1 className="pin__title">{title}</h1>
-      <div className="pin__dots" aria-label={`${digits.length} de ${LEN} dígitos`}>
+      <div className="pin__dots" aria-label={t('{a} de {b} dígitos', { a: digits.length, b: LEN })}>
         {Array.from({ length: LEN }, (_, i) => (
           <span key={i} className={i < digits.length ? 'on' : ''} />
         ))}
@@ -77,13 +78,13 @@ export function PinGate({ stored, onCreate, recovery, children }: Props) {
           k === '' ? (
             <span key={i} />
           ) : (
-            <button key={i} type="button" className={k === '⌫' ? 'pin__key--erase' : undefined} onClick={() => press(k)} aria-label={k === '⌫' ? 'Borrar' : k}>
-              {k === '⌫' ? 'Borrar' : k}
+            <button key={i} type="button" className={k === '⌫' ? 'pin__key--erase' : undefined} onClick={() => press(k)} aria-label={k === '⌫' ? t('Borrar') : k}>
+              {k === '⌫' ? t('Borrar') : k}
             </button>
           ),
         )}
       </div>
-      {!creating && recovery && <button type="button" className="link" disabled={busy} onClick={() => { setDigits(''); setForgot(true) }}>Olvidé mi PIN</button>}
+      {!creating && recovery && <button type="button" className="link" disabled={busy} onClick={() => { setDigits(''); setForgot(true) }}>{t('Olvidé mi PIN')}</button>}
     </main>
   )
 }
@@ -102,7 +103,7 @@ function ForgotPin({ recovery, onOk, onBack }: { recovery: Recovery; onOk: () =>
       onOk()
     } catch (err) {
       const code = err instanceof Error ? err.message : ''
-      setError(code === 'invalid_credentials' ? 'La contraseña no es correcta.' : (AUTH_ERRORS[code] ?? 'No se pudo comprobar. Revisa tu conexión e inténtalo otra vez.'))
+      setError(code === 'invalid_credentials' ? t('La contraseña no es correcta.') : (authError(code) ?? t('No se pudo comprobar. Revisa tu conexión e inténtalo otra vez.')))
       setBusy(false)
     }
   }
@@ -112,21 +113,21 @@ function ForgotPin({ recovery, onOk, onBack }: { recovery: Recovery; onOk: () =>
     setError('')
     const result = await recovery.signOut().catch(() => 'pending' as const)
     if (result === 'ok') return
-    setError('Hay datos que aún no se respaldan. Conéctate a internet e inténtalo otra vez para no perderlos.')
+    setError(t('Hay datos que aún no se respaldan. Conéctate a internet e inténtalo otra vez para no perderlos.'))
     setBusy(false)
   }
 
   return (
     <main className="pin">
-      <p className="pin__brand"><Mark size={30} /> Finance</p>
-      <h1 className="pin__title">Olvidé mi PIN</h1>
+      <p className="pin__brand"><Mark size={30} />{' '}{t('Finance')}</p>
+      <h1 className="pin__title">{t('Olvidé mi PIN')}</h1>
       <form className="pin__forgot" onSubmit={submit}>
-        <p>Escribe la contraseña de tu cuenta y podrás crear un PIN nuevo.</p>
-        <label className="field"><span>Contraseña</span><input className="input" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} autoFocus required /></label>
+        <p>{t('Escribe la contraseña de tu cuenta y podrás crear un PIN nuevo.')}</p>
+        <label className="field"><span>{t('Contraseña')}</span><input className="input" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} autoFocus required /></label>
         <p className="pin__error" role="alert">{error}</p>
-        <button type="submit" className="btn btn--primary btn--block" disabled={busy || !password}>{busy ? 'Un momento…' : 'Continuar'}</button>
-        <button type="button" className="btn btn--ghost btn--block auth__alt" disabled={busy} onClick={onBack}>Volver</button>
-        <p className="auth__forgot"><button type="button" className="link" disabled={busy} onClick={() => void leave()}>Tampoco recuerdo mi contraseña</button></p>
+        <button type="submit" className="btn btn--primary btn--block" disabled={busy || !password}>{busy ? t('Un momento…') : t('Continuar')}</button>
+        <button type="button" className="btn btn--ghost btn--block auth__alt" disabled={busy} onClick={onBack}>{t('Volver')}</button>
+        <p className="auth__forgot"><button type="button" className="link" disabled={busy} onClick={() => void leave()}>{t('Tampoco recuerdo mi contraseña')}</button></p>
       </form>
     </main>
   )

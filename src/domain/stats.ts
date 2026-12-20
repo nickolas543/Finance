@@ -1,5 +1,6 @@
 import { isWithin, lastNMonths, periodRange, previousPeriod, type Period } from './dates'
 import type { Category, Movement } from './types'
+import { t } from '../i18n'
 
 export type CategoryRow = {
   categoryId: string | 'other'
@@ -64,7 +65,7 @@ export function categoryBreakdown(
       const c = catById.get(id)
       return {
         categoryId: id,
-        name: c?.name ?? 'Sin categoría',
+        name: c?.name ?? t('Sin categoría'),
         icon: c?.icon ?? '•',
         color: c?.color ?? '#94a3b8',
         cents,
@@ -80,7 +81,7 @@ export function categoryBreakdown(
       ...rows.slice(0, max - 1),
       {
         categoryId: 'other',
-        name: 'Otras',
+        name: t('Otras'),
         icon: '…',
         color: '#94a3b8',
         cents: rest.reduce((a, r) => a + r.cents, 0),

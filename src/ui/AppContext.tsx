@@ -1,8 +1,10 @@
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { FinanzasDB, TableName } from '../data/db'
 import type { Repo } from '../data/repo'
 import type { ISODate } from '../domain/dates'
+import { t } from '../i18n'
+import { useLang } from './components/LangPicker'
 
 export type AppCtx = { db: FinanzasDB; repo: Repo; today: () => ISODate }
 
@@ -21,5 +23,12 @@ export function useApp(): AppCtx {
 /** Filas vivas (sin papelera) de una tabla; se actualiza sola. undefined mientras carga. */
 export function useRows<T>(table: TableName, opts: { includeDeleted?: boolean } = {}): T[] | undefined {
   const { repo } = useApp()
-  return useLiveQuery(() => repo.all<T>(table, opts), [table, opts.includeDeleted])
+  const rows = useLiveQuery(() => repo.all<T>(table, opts), [table, opts.includeDeleted])
+  // Las categorías y cuentas que trae la app ("Comida", "Efectivo") se muestran en el idioma elegido;
+  // las que creó la persona quedan como las escribió. En la base siguen igual.
+  const lang = useLang()
+  return useMemo(
+    () => (rows && lang !== 'es' && (table === 'categories' || table === 'accounts') ? rows.map(r => ({ ...r, name: t((r as { name: string }).name) })) : rows),
+    [rows, lang, table],
+  )
 }

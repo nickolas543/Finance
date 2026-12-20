@@ -10,6 +10,7 @@ import { enableReminders, type ReminderResult } from '../push/subscribe'
 import { AppProvider, useApp } from './AppContext'
 import { Activation } from './components/Activation'
 import { Login } from './Login'
+import { t } from '../i18n'
 
 export type SyncState = 'ok' | 'syncing' | 'offline' | 'error'
 type CloudCtx = {
@@ -161,9 +162,9 @@ export function CloudGate({ cloud, store, children }: Props) {
   }, [ready, pending])
 
   if (!cloud || !store) return <>{children}</>
-  if (email === undefined) return <p className="loading boot">Cargando…</p>
+  if (email === undefined) return <p className="loading boot">{t('Cargando…')}</p>
   if (email === null) return <Login cloud={cloud} onDone={setEmail} />
-  if (!ready) return <p className="loading boot">Preparando tus datos…</p>
+  if (!ready) return <p className="loading boot">{t('Preparando tus datos…')}</p>
 
   const value: CloudCtx = {
     state,

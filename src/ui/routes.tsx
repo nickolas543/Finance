@@ -3,6 +3,7 @@ import { Route } from 'react-router'
 import { LegalPage } from './Legal'
 import { Dashboard } from './screens/Dashboard'
 import { QuickEntry, type RemoteParse } from './screens/QuickEntry'
+import { t } from '../i18n'
 
 // Inicio y Registrar van en el paquete principal; el resto se carga al abrirlo.
 const Movements = lazy(() => import('./screens/Movements').then(m => ({ default: m.Movements })))
@@ -15,7 +16,7 @@ const Bills = lazy(() => import('./screens/Bills').then(m => ({ default: m.Bills
 const Report = lazy(() => import('./screens/Report').then(m => ({ default: m.Report })))
 const Settings = lazy(() => import('./screens/Settings').then(m => ({ default: m.Settings })))
 
-const page = (el: ReactNode) => <Suspense fallback={<p className="loading">Cargando…</p>}>{el}</Suspense>
+const page = (el: ReactNode) => <Suspense fallback={<p className="loading">{t('Cargando…')}</p>}>{el}</Suspense>
 
 export const appRoutes = (remoteParse?: RemoteParse) => (
   <>

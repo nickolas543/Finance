@@ -2,6 +2,7 @@ import { lastNMonths, previousPeriod, type Period } from './dates'
 import { formatPEN, sumCents } from './money'
 import { categoryTotal } from './stats'
 import type { Category, Movement } from './types'
+import { t } from '../i18n'
 
 /** Desde este porcentaje se avisa que el límite está cerca. */
 export const NEAR_PCT = 80
@@ -63,6 +64,6 @@ export function usualMonthly(ms: readonly Movement[], categoryId: string, month:
 
 /** "Te quedan S/ 180.00", "Llegaste justo al límite" o "Te pasaste por S/ 30.00". */
 export function leftText(r: Usage): string {
-  if (r.leftCents > 0) return `Te quedan ${formatPEN(r.leftCents)}`
-  return r.leftCents === 0 ? 'Llegaste justo al límite' : `Te pasaste por ${formatPEN(-r.leftCents)}`
+  if (r.leftCents > 0) return t('Te quedan {a}', { a: formatPEN(r.leftCents) })
+  return r.leftCents === 0 ? t('Llegaste justo al límite') : t('Te pasaste por {a}', { a: formatPEN(-r.leftCents) })
 }

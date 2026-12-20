@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { introOn } from './introSetting'
+import { t } from '../i18n'
 
 const SEEN = 'intro'
 /** Si el video no arranca en este tiempo, se entra directo a la app. */
@@ -56,7 +57,7 @@ export function Intro() {
 
   if (phase === 'off') return null
   return (
-    <button type="button" className={`intro${phase === 'leaving' ? ' intro--leaving' : ''}`} aria-label="Saltar presentación" onClick={leave}>
+    <button type="button" className={`intro${phase === 'leaving' ? ' intro--leaving' : ''}`} aria-label={t('Saltar presentación')} onClick={leave}>
       <video ref={video} muted playsInline disablePictureInPicture onEnded={leave} onError={leave} />
     </button>
   )

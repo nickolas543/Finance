@@ -9,7 +9,7 @@ You need a [Supabase](https://supabase.com) account and the [Supabase CLI](https
 1. Create a project and link it: `supabase link --project-ref <ref>`.
 2. Create the tables: `supabase db push`. This runs every file in `supabase/migrations/`, including the daily reminder job in `0002_cron.sql`.
 3. Set your sender address in `supabase/config.toml`, then turn on the confirmation and password recovery emails with `npm run correo:activar`. It asks for a Gmail app password.
-4. Copy `.env.example` to `.env.local` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+4. Copy `.env.example` to `.env.local` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Optionally set `VITE_WHATSAPP` (country code and number, no spaces) to show a WhatsApp button for activation codes; without it only the email is shown.
 
 ## Sentence parsing in the cloud (optional)
 

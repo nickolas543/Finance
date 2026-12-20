@@ -94,12 +94,19 @@ test('crea cuenta nueva y exige repetir la contraseña igual', async () => {
   renderWith(ctx, <CloudGate cloud={cloud} store={emptyStore}><p>app</p></CloudGate>)
   await userEvent.click(await screen.findByRole('button', { name: 'Crear una cuenta nueva' }))
   await userEvent.type(screen.getByLabelText('Tu correo'), 'mama@example.com')
-  await userEvent.type(screen.getByLabelText('Contraseña'), 'corta')
-  expect(screen.getByRole('button', { name: 'Crear cuenta' })).toBeDisabled()
+  expect(screen.getByText('Mínimo 8 caracteres, con letras o números.')).toBeInTheDocument()
+  // Una clave de 4 números: el aviso cuenta lo que falta y el botón explica por qué no sigue.
+  await userEvent.type(screen.getByLabelText('Contraseña'), '1234')
+  expect(screen.getByLabelText('Contraseña')).toHaveAccessibleDescription('Mínimo 8 caracteres: te faltan 4.')
+  await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('La contraseña debe tener al menos 8 caracteres. Puedes usar letras y números.')
+  expect(cloud.accounts.has('mama@example.com')).toBe(false)
   await userEvent.clear(screen.getByLabelText('Contraseña'))
   await userEvent.type(screen.getByLabelText('Contraseña'), 'nueva-clave-1')
+  expect(screen.getByText('✓ Tiene 8 caracteres o más.')).toBeInTheDocument()
   await userEvent.type(screen.getByLabelText('Repite la contraseña'), 'otra-cosa-22')
-  expect(screen.getByRole('button', { name: 'Crear cuenta' })).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+  expect(await screen.findByText('Marca la casilla para aceptar los términos y la política de privacidad.')).toBeInTheDocument()
   await userEvent.click(screen.getByLabelText(/Acepto los términos/))
   await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
   expect(await screen.findByText('Las contraseñas no coinciden.')).toBeInTheDocument()
@@ -175,12 +182,17 @@ function AddBill() {
 }
 
 test('plan vencido: no guarda, ofrece activar y el código lo reactiva', async () => {
+  vi.stubEnv('VITE_WHATSAPP', '51900000001')
   const ctx = await setupDb()
   const cloud = Object.assign(fakeCloud('papa@example.com'), { trialEndsAt: inDays(-1) })
   renderWith(ctx, <CloudGate cloud={cloud} store={emptyStore}><AddBill /></CloudGate>)
   await userEvent.click(await screen.findByRole('button', { name: 'agregar' }))
   expect(await screen.findByRole('dialog', { name: 'Activa tu plan' })).toBeInTheDocument()
   expect(await ctx.db.bills.count()).toBe(0)
+  const wa = screen.getByRole('link', { name: /Por WhatsApp/ })
+  expect(wa).toHaveAttribute('href', `https://wa.me/51900000001?text=${encodeURIComponent('Hola, quiero activar Finance.')}`)
+  expect(screen.getByText(/WhatsApp 900 000 001/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Por correo' })).toHaveAttribute('href', 'mailto:financee0611@gmail.com')
   await userEvent.type(screen.getByLabelText('Código de activación'), 'abcd-efgh-jklm')
   await userEvent.click(screen.getByRole('button', { name: 'Activar' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -188,6 +200,7 @@ test('plan vencido: no guarda, ofrece activar y el código lo reactiva', async (
     await userEvent.click(screen.getByRole('button', { name: 'agregar' }))
     expect(await ctx.db.bills.count()).toBeGreaterThan(0)
   })
+  vi.unstubAllEnvs()
 })
 
 test('cerrar sesión sin internet avisa y no borra lo pendiente; eliminar cuenta vacía el equipo', async () => {
