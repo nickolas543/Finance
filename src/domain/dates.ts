@@ -117,3 +117,9 @@ export function periodLabel(p: Period): string {
 export function monthName(index: number): string {
   return (getLang() === 'en' ? MONTHS_EN : MONTHS_ES)[index - 1]
 }
+
+/** "19 dic 2026": como se dice, y cabe junto al monto y al botón en el celular. */
+export function shortDate(iso: ISODate): string {
+  const [y, m, d] = iso.split('-').map(Number)
+  return `${d} ${monthName(m).slice(0, 3)} ${y}`
+}

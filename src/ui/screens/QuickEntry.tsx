@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { useLocation } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { accountBalance, balanceText } from '../../domain/accounts'
 import { budgetOf, leftText, type BudgetLevel } from '../../domain/budget'
 import { periodOf } from '../../domain/dates'
-import { formatPEN, parseAmountToCents } from '../../domain/money'
+import { findDollars, formatUSD } from '../../domain/dollars'
+import { formatPEN } from '../../domain/money'
 import { normalize, trimPunct } from '../../domain/parser/normalize'
 import { findAccount } from '../../domain/parser/findAccount'
 import { CONFIDENCE_THRESHOLD, parseEntry, type ParsedEntry } from '../../domain/parser/parseEntry'
@@ -12,13 +13,19 @@ import type { Category, Kind, Movement, Transfer } from '../../domain/types'
 import { sortCategories } from '../../domain/categories'
 import { useApp, useRows } from '../AppContext'
 import { useAccountChoices } from '../hooks/useAccounts'
+import { rememberRate, useDollarRate } from '../hooks/useDollarRate'
 import { useSpeech } from '../hooks/useSpeech'
 import { Icon } from '../components/Icon'
+import { MoneyFields, readMoney, type MoneyDraft } from '../components/MoneyFields'
+import { SaveButton } from '../components/SaveButton'
 import { locale, t } from '../../i18n'
 
 export type RemoteParse = (text: string, cats: Category[], today: string) => Promise<ParsedEntry | null>
 
-type Draft = ParsedEntry & { raw: string; parsedCategoryId: string | null; amountText: string; accountId: string | null }
+type Draft = Omit<ParsedEntry, 'amountCents' | 'confidence'> & { raw: string; parsedCategoryId: string | null; money: MoneyDraft; accountId: string | null }
+
+/** Frases de muestra: al tocarlas se ve cómo las entiende la app. Van en español porque así las lee mejor. */
+const EXAMPLES = ['50 soles comida', 'ayer 12.50 menú', '20 dólares taxi', 'me pagaron el sueldo 3500']
 
 const STOP = new Set(['gaste', 'pague', 'compre', 'en', 'de', 'del', 'el', 'la', 'los', 'las', 'me', 'mi', 'un', 'una', 'y', 'por', 'para'])
 
@@ -29,42 +36,61 @@ function mainWord(description: string): string | null {
 }
 
 export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
-  const { repo, today } = useApp()
+  const { db, repo, today } = useApp()
   const cats = sortCategories(useRows<Category>('categories') ?? [])
   const accounts = useAccountChoices()
   const [text, setText] = useState('')
   const [draft, setDraft] = useState<Draft | null>(null)
   const [done, setDone] = useState<{ text: string; level: BudgetLevel } | null>(null)
   const [thinking, setThinking] = useState(false)
+  /** Cuántas veces se envió la casilla vacía: cada una repite el aviso. */
+  const [empty, setEmpty] = useState(0)
   const input = useRef<HTMLInputElement>(null)
   const actions = useRef<HTMLDivElement>(null)
   const confirming = draft !== null
   const location = useLocation()
+  const rate = useDollarRate(draft?.money.usd ?? false)
   /** Navegación cuya frase ya se interpretó. */
   const handled = useRef<string | null>(null)
 
   async function interpret(raw: string) {
     const phrase = raw.trim()
-    if (!phrase) return
     setDone(null)
+    if (!phrase) {
+      setEmpty(n => n + 1)
+      input.current?.focus()
+      return
+    }
+    setEmpty(0)
     // Con varias cuentas, "con Yape" dice con qué se pagó y no es parte de la descripción.
     const paid = accounts.length > 0 ? findAccount(phrase, accounts) : { accountId: null, text: phrase }
-    let parsed = parseEntry(paid.text, cats, today())
+    const money = findDollars(paid.text)
+    let parsed = parseEntry(money.text, cats, today())
     if (parsed.confidence < CONFIDENCE_THRESHOLD && remoteParse && navigator.onLine) {
       setThinking(true)
       try {
-        parsed = (await remoteParse(paid.text, cats, today())) ?? parsed
+        parsed = (await remoteParse(money.text, cats, today())) ?? parsed
       } finally {
         setThinking(false)
       }
     }
     setDraft({
-      ...parsed,
+      kind: parsed.kind,
+      categoryId: parsed.categoryId,
+      description: parsed.description,
+      date: parsed.date,
       raw: phrase,
       parsedCategoryId: parsed.categoryId,
       accountId: paid.accountId,
-      amountText: parsed.amountCents ? (parsed.amountCents / 100).toFixed(2) : '',
+      money: { amount: parsed.amountCents ? (parsed.amountCents / 100).toFixed(2) : '', usd: money.usd, rate: null },
     })
+  }
+
+  /** Sin escribir ninguna frase: el formulario en blanco. */
+  function fillIn(kind: Kind) {
+    setDone(null)
+    setEmpty(0)
+    setDraft({ kind, categoryId: null, description: '', date: today(), raw: '', parsedCategoryId: null, accountId: null, money: { amount: '', usd: false, rate: null } })
   }
 
   // Frase escrita en Inicio: se interpreta apenas cargan las categorías.
@@ -101,18 +127,21 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
   }
 
   async function save() {
-    if (!draft || !draft.amountCents || !draft.categoryId) return
+    if (!draft || !draft.categoryId) return
+    const { amountCents, usdCents } = readMoney(draft.money, rate)
+    if (!amountCents) return
     const cat = cats.find(c => c.id === draft.categoryId)!
     const account = accounts.find(a => a.id === draft.accountId) ?? accounts[0]
     await repo.saveQuickEntry(
-      { kind: draft.kind, amountCents: draft.amountCents, categoryId: draft.categoryId, description: draft.description || cat.name, date: draft.date, accountId: account?.id },
+      { kind: draft.kind, amountCents, usdCents, categoryId: draft.categoryId, description: draft.description || cat.name, date: draft.date, accountId: account?.id },
       draft.raw,
     )
+    if (usdCents && read?.rate && draft.money.rate !== null) await rememberRate(db, read.rate, today())
     if (draft.categoryId !== draft.parsedCategoryId) {
       const w = mainWord(draft.description)
       if (w) await repo.learnKeyword(draft.categoryId, w)
     }
-    const amount = formatPEN(draft.amountCents)
+    const amount = formatPEN(amountCents) + (usdCents ? ` (${formatUSD(usdCents)})` : '')
     const all = await repo.all<Movement>('movements')
     // Con varias cuentas, también dice cómo quedó la que se usó.
     const left = account ? ` ${balanceText({ account, cents: accountBalance(account, all, await repo.all<Transfer>('transfers'), today()) })}.` : ''
@@ -132,6 +161,8 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
     input.current?.focus()
   }
 
+  const read = draft && readMoney(draft.money, rate)
+  const missing = read?.missing || (draft && !draft.categoryId ? t('Falta elegir la categoría: toca una de la lista.') : '')
   const kindCats = draft ? cats.filter(c => c.kind === draft.kind) : []
 
   return (
@@ -155,14 +186,31 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
             <Icon name="mic" />
           </button>
         )}
-        <button type="submit" className="quick__send" aria-label={t('Interpretar')}>
-          <Icon name="send" />
+        <button type="submit" className="quick__send" aria-label={t('Interpretar')} disabled={thinking}>
+          {thinking ? <span className="spin" aria-hidden="true" /> : <Icon name="send" />}
         </button>
       </form>
-      <p className="quick__hint">{t('Escribe o dicta como lo dirías: “ayer 12,50 menú”, “pensión 850”, “me pagaron el sueldo 3,500”')}{accounts.length > 0 && ', “50 comida con Yape”'}.</p>
+      {empty > 0 && !text.trim() && !draft && <p key={empty} className="missing" role="alert">{t('Escribe primero cuánto y en qué, por ejemplo: 50 soles comida.')}</p>}
+
+      {done && <p className={`done done--${done.level} quick__done`} role="status"><Icon name={done.level === 'ok' ? 'check' : 'alert'} />{done.text.replaceAll('S/ ', 'S/\u00a0')}</p>}
+      {done && <p className="quick__see"><Link to="/movimientos">{t('Ver lo que anotaste')}</Link></p>}
+      {!draft && !thinking && (
+        <div className="start">
+          <p className="quick__hint">{t('Escríbelo como lo dirías y la app llena lo demás. Toca un ejemplo para probar:')}</p>
+          <div className="chips">
+            {[...EXAMPLES, ...(accounts.length > 0 ? ['50 comida con Yape'] : [])].map(x => (
+              <button key={x} type="button" className="chip" onClick={() => { setText(x); void interpret(x) }}>{x}</button>
+            ))}
+          </div>
+          <p className="quick__hint">{t('O llénalo paso a paso:')}</p>
+          <div className="start__pair">
+            <button type="button" className="btn start__out" onClick={() => fillIn('expense')}><Icon name="arrowDown" />{t('Anotar un gasto')}</button>
+            <button type="button" className="btn start__in" onClick={() => fillIn('income')}><Icon name="arrowUp" />{t('Anotar un ingreso')}</button>
+          </div>
+        </div>
+      )}
 
       {thinking && <p className="muted">{t('Entendiendo la frase…')}</p>}
-      {done && <p className={`done done--${done.level}`} role="status"><Icon name={done.level === 'ok' ? 'check' : 'alert'} />{done.text.replaceAll('S/ ', 'S/\u00a0')}</p>}
 
       {draft && (
         <div className="card" aria-label={t('Confirmar registro')}>
@@ -170,22 +218,13 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
             <button type="button" role="tab" aria-selected={draft.kind === 'expense'} onClick={() => setKind('expense')}>{t('Gasto')}</button>
             <button type="button" role="tab" aria-selected={draft.kind === 'income'} onClick={() => setKind('income')}>{t('Ingreso')}</button>
           </div>
-          <p className="confirm__amount">{draft.amountCents ? formatPEN(draft.amountCents) : 'S/ —'}</p>
-          <div className="row">
-            <label className="field grow">
-              <span>{t('Monto')}</span>
-              <input
-                className="input"
-                inputMode="decimal"
-                value={draft.amountText}
-                onChange={e => setDraft({ ...draft, amountText: e.target.value, amountCents: parseAmountToCents(e.target.value) })}
-              />
-            </label>
+          <p className="confirm__amount">{draft.money.usd ? (read?.typed ? formatUSD(read.typed) : 'US$ —') : read?.typed ? formatPEN(read.typed) : 'S/ —'}</p>
+          <MoneyFields value={draft.money} fx={rate} onChange={money => setDraft({ ...draft, money })} beside={
             <label className="field grow">
               <span>{t('Fecha')}</span>
               <input className="input" type="date" value={draft.date} max={today()} onChange={e => setDraft({ ...draft, date: e.target.value || draft.date })} />
             </label>
-          </div>
+          } />
           <p className="field"><span>{t('Categoría')}</span></p>
           <div className="chips" style={{ marginBottom: '1rem' }}>
             {kindCats.map(c => (
@@ -207,13 +246,11 @@ export function QuickEntry({ remoteParse }: { remoteParse?: RemoteParse }) {
             </>
           )}
           <label className="field">
-            <span>{t('Descripción')}</span>
+            <span>{t('Descripción (opcional)')}</span>
             <input className="input" value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} />
           </label>
           <div className="actions confirm__actions" ref={actions}>
-            <button type="button" className="btn btn--primary grow" disabled={!draft.amountCents || !draft.categoryId} onClick={() => void save()}>
-              {t('Guardar')}
-            </button>
+            <SaveButton className="grow" missing={missing} onSave={save}>{t('Guardar')}</SaveButton>
             <button type="button" className="btn" onClick={() => setDraft(null)}>{t('Cancelar')}</button>
           </div>
         </div>

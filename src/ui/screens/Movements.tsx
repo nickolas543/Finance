@@ -1,44 +1,53 @@
 import { useState } from 'react'
 import { sortCategories } from '../../domain/categories'
-import { formatPEN, parseAmountToCents } from '../../domain/money'
+import { shortDate } from '../../domain/dates'
+import { formatUSD, rateOf } from '../../domain/dollars'
+import { formatPEN } from '../../domain/money'
 import { normalize } from '../../domain/parser/normalize'
 import type { Account, Category, Kind, Movement } from '../../domain/types'
 import { useApp, useRows } from '../AppContext'
 import { AccountField } from '../components/AccountField'
 import { Money } from '../components/Money'
+import { MoneyFields, readMoney, type MoneyDraft } from '../components/MoneyFields'
+import { SaveButton } from '../components/SaveButton'
+import { rememberRate, useDollarRate } from '../hooks/useDollarRate'
+import { toast } from '../toast'
 import { t } from '../../i18n'
 
 type KindFilter = 'all' | Kind
 
 function Editor({ m, cats, onClose }: { m: Movement; cats: Category[]; onClose: () => void }) {
-  const { repo } = useApp()
-  const [amount, setAmount] = useState((m.amountCents / 100).toFixed(2))
+  const { db, repo, today } = useApp()
+  const [money, setMoney] = useState<MoneyDraft>({ amount: ((m.usdCents ?? m.amountCents) / 100).toFixed(2), usd: !!m.usdCents, rate: rateOf(m) || null })
   const [description, setDescription] = useState(m.description)
   const [categoryId, setCategoryId] = useState(m.categoryId)
   const [date, setDate] = useState(m.date)
   const [accountId, setAccountId] = useState(m.accountId)
   const [confirming, setConfirming] = useState(false)
-  const cents = parseAmountToCents(amount)
+  const rate = useDollarRate(money.usd && money.rate === null)
+  const read = readMoney(money, rate)
 
   async function save() {
-    if (!cents) return
-    await repo.put<Movement>('movements', { ...m, amountCents: cents, description, categoryId, date, accountId })
+    if (!read.amountCents) return
+    // Un movimiento en soles no lleva el campo de dólares, salvo que antes lo tuviera.
+    const usd = read.usdCents || m.usdCents ? { usdCents: read.usdCents } : {}
+    await repo.put<Movement>('movements', { ...m, amountCents: read.amountCents, ...usd, description, categoryId, date, accountId })
+    if (read.rate && money.rate !== null && money.rate !== rateOf(m)) await rememberRate(db, read.rate, today())
+    toast(t('Cambios guardados'))
     onClose()
   }
 
   async function remove() {
     await repo.softDelete('movements', m.id)
+    toast(t('Movimiento eliminado'), () => void repo.restore('movements', m.id))
     onClose()
   }
 
   return (
     <section className="card" aria-label={t('Editar movimiento')}>
-      <h2>{t('Editar')}{' '}{m.kind === 'expense' ? 'gasto' : 'ingreso'}</h2>
+      <h2>{m.kind === 'expense' ? t('Editar gasto') : t('Editar ingreso')}</h2>
       {m.rawText && <p className="muted">{t('Escribiste: “')}{m.rawText}”</p>}
-      <label className="field">
-        <span>{t('Monto')}</span>
-        <input className="input" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} />
-      </label>
+      <MoneyFields value={money} fx={rate} onChange={setMoney} />
       <label className="field">
         <span>{t('Descripción')}</span>
         <input className="input" value={description} onChange={e => setDescription(e.target.value)} />
@@ -66,7 +75,7 @@ function Editor({ m, cats, onClose }: { m: Movement; cats: Category[]; onClose: 
         </div>
       ) : (
         <div className="actions">
-          <button type="button" className="btn btn--primary" disabled={!cents} onClick={() => void save()}>{t('Guardar cambios')}</button>
+          <SaveButton missing={read.missing} onSave={save}>{t('Guardar cambios')}</SaveButton>
           <button type="button" className="btn" onClick={onClose}>{t('Cancelar')}</button>
           <button type="button" className="btn btn--danger" onClick={() => setConfirming(true)}>{t('Eliminar')}</button>
         </div>
@@ -99,7 +108,7 @@ export function Movements() {
     .filter(m => !catId || m.categoryId === catId)
     .filter(m => {
       if (!nq) return true
-      const hay = normalize(`${m.description} ${catById.get(m.categoryId)?.name ?? ''} ${m.rawText ?? ''} ${accountName.get(m.accountId) ?? ''} ${formatPEN(m.amountCents)}`)
+      const hay = normalize(`${m.description} ${catById.get(m.categoryId)?.name ?? ''} ${m.rawText ?? ''} ${accountName.get(m.accountId) ?? ''} ${formatPEN(m.amountCents)} ${m.usdCents ? `${formatUSD(m.usdCents)} dolares` : ''}`)
       return hay.includes(nq)
     })
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
@@ -108,6 +117,7 @@ export function Movements() {
   return (
     <section>
       <h1>{trash ? t('Papelera') : t('Movimientos')}</h1>
+      <p className="lead">{trash ? t('Lo que eliminaste se guarda aquí 30 días. Toca Restaurar para recuperarlo.') : t('Todo lo que anotaste. Toca Editar para corregirlo o eliminarlo.')}</p>
       <div className="tabs" role="tablist">
         {(['all', 'expense', 'income'] as const).map(k => (
           <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)}>
@@ -133,7 +143,7 @@ export function Movements() {
 
       <div className="card">
         {shown.length === 0 ? (
-          <p className="empty">{t('No hay movimientos con esos filtros.')}</p>
+          <p className="empty">{(trash ? trashCount : movements.length - trashCount) > 0 ? t('No hay movimientos con esos filtros.') : trash ? t('La papelera está vacía.') : t('Aún no anotaste nada. Toca Registrar para empezar.')}</p>
         ) : (
           <ul className="list" aria-label={t('Movimientos')}>
             {shown.map(m => {
@@ -143,13 +153,14 @@ export function Movements() {
                   <span className="dot" style={{ background: c?.color }} />
                   <div className="list__main">
                     <p className="list__title">{m.description || c?.name}</p>
-                    <p className="list__sub">{m.date} · {c?.name}{accountName.has(m.accountId) && ` · ${accountName.get(m.accountId)}`}</p>
+                    <p className="list__sub">{shortDate(m.date)} · {c?.name}{accountName.has(m.accountId) && ` · ${accountName.get(m.accountId)}`}</p>
+                    {!!m.usdCents && <p className="list__sub">{t('{a} a {b} soles', { a: formatUSD(m.usdCents), b: rateOf(m) })}</p>}
                   </div>
                   <span className={`list__amount ${m.kind === 'income' ? 'pos' : ''}`}>
                     {m.kind === 'income' ? '+' : '−'}<Money cents={m.amountCents} />
                   </span>
                   {trash ? (
-                    <button type="button" className="btn btn--small" onClick={() => void repo.restore('movements', m.id)}>{t('Restaurar')}</button>
+                    <button type="button" className="btn btn--small" onClick={() => void repo.restore('movements', m.id).then(() => toast(t('Movimiento restaurado')))}>{t('Restaurar')}</button>
                   ) : (
                     <button type="button" className="btn btn--small" aria-label={t('Editar {a}', { a: m.description })} onClick={() => setEditing(m)}>{t('Editar')}</button>
                   )}
@@ -160,7 +171,7 @@ export function Movements() {
         )}
       </div>
       <button type="button" className="btn" onClick={() => setTrash(t => !t)}>
-        {trash ? '← Volver a movimientos' : t('Papelera ({a})', { a: trashCount })}
+        {trash ? t('← Volver a movimientos') : t('Papelera ({a})', { a: trashCount })}
       </button>
     </section>
   )

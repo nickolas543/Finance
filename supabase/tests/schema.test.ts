@@ -30,6 +30,7 @@ beforeAll(async () => {
   await db.exec(sql('./0004_budgets.sql'))
   await db.exec(sql('./0005_transfers.sql'))
   await db.exec(sql('./0006_goals.sql'))
+  await db.exec(sql('./0007_dollars.sql'))
 }, 60_000)
 
 afterAll(() => db.close())
@@ -215,4 +216,12 @@ test('eliminar la cuenta borra solo lo propio', async () => {
   expect((await db.query('select id from households')).rows).toEqual([{ id: H2 }])
   expect((await db.query('select household_id from movements')).rows).toEqual([{ household_id: H2 }])
   expect((await db.query('select household_id from categories')).rows).toEqual([])
+})
+
+test('un movimiento guarda sus dólares y no admite montos inválidos', async () => {
+  const m = (await db.query<{ id: string }>('select id from movements limit 1')).rows[0].id
+  const set = (cents: number | null) => db.query<{ u: number | null }>('update movements set usd_cents = $2 where id = $1 returning usd_cents::int as u', [m, cents])
+  expect((await set(2000)).rows[0].u).toBe(2000)
+  expect((await set(null)).rows[0].u).toBeNull()
+  await expect(set(0)).rejects.toThrow(/check constraint/)
 })

@@ -49,3 +49,23 @@ test('eliminar pide confirmación, va a papelera y se restaura', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Restaurar' }))
   expect((await ctx.repo.all<Movement>('movements')).some(m => m.description === 'Salud')).toBe(true)
 })
+
+test('un gasto en dólares muestra su cambio, se corrige y puede pasar a soles', async () => {
+  const ctx = await setupDb()
+  await ctx.repo.saveQuickEntry({ kind: 'expense', amountCents: 7000, usdCents: 2000, categoryId: (await ctx.cat('Comida')).id, description: 'cena', date: '2026-12-10' }, '20 dólares cena')
+  renderWith(ctx, <Movements />)
+  expect(await screen.findByText('US$ 20.00 a 3.50 soles')).toBeInTheDocument()
+  const saved = async () => (await ctx.repo.all<Movement>('movements'))[0]
+  await userEvent.click(within(items()[0]).getByRole('button'))
+  expect(screen.getByLabelText('Monto')).toHaveValue('20.00')
+  await userEvent.clear(screen.getByLabelText('Monto'))
+  await userEvent.type(screen.getByLabelText('Monto'), '30')
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  await screen.findByText('US$ 30.00 a 3.50 soles')
+  expect(await saved()).toMatchObject({ amountCents: 10500, usdCents: 3000 })
+  await userEvent.click(within(items()[0]).getByRole('button'))
+  await userEvent.click(screen.getByRole('button', { name: /Soles/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  await screen.findByRole('list', { name: 'Movimientos' })
+  expect(await saved()).toMatchObject({ amountCents: 3000, usdCents: null })
+})

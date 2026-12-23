@@ -6,7 +6,9 @@ import type { Category, Kind } from '../../domain/types'
 import { hashPin, verifyPin, type StoredPin } from '../../security/pin'
 import { useApp, useRows } from '../AppContext'
 import { DEFAULT_REMIND_DAYS } from './Bills'
-import { useCloud } from '../CloudGate'
+import { useCloud, type SyncState } from '../CloudGate'
+import { Icon, type IconName } from '../components/Icon'
+import { toast } from '../toast'
 import { inTauri } from '../../notify/native'
 import { Link } from 'react-router'
 import { savePin } from '../../data/pin'
@@ -31,6 +33,7 @@ function CategoryItem({ c }: { c: Category }) {
     e.preventDefault()
     if (!name.trim()) return
     await repo.put<Category>('categories', { ...c, name: name.trim() })
+    toast(t('Cambios guardados'))
     setEditing(false)
   }
 
@@ -42,7 +45,7 @@ function CategoryItem({ c }: { c: Category }) {
           <div className="actions">
             <button type="submit" className="btn btn--small btn--primary">{t('Guardar')}</button>
             <button type="button" className="btn btn--small" onClick={() => { setName(c.name); setEditing(false) }}>{t('Cancelar')}</button>
-            {!c.system && <button type="button" className="btn btn--small btn--danger" onClick={() => void repo.softDelete('categories', c.id)}>{t('Eliminar')}</button>}
+            {!c.system && <button type="button" className="btn btn--small btn--danger" onClick={() => void repo.softDelete('categories', c.id).then(() => toast(t('Eliminaste {a}', { a: c.name }), () => void repo.restore('categories', c.id)))}>{t('Eliminar')}</button>}
           </div>
         </form>
       ) : (
@@ -64,8 +67,9 @@ function Categories() {
 
   async function add(e: FormEvent) {
     e.preventDefault()
-    if (!name.trim()) return
+    if (!name.trim()) return toast(t('Escribe primero el nombre de la categoría'))
     await repo.put<Category>('categories', { name: name.trim(), icon: '•', color: COLORS[cats.length % COLORS.length], kind, keywords: [] })
+    toast(t('Categoría agregada'))
     setName('')
   }
 
@@ -242,6 +246,13 @@ function MyData() {
   )
 }
 
+const BACKUP: Record<SyncState, { icon: IconName; text: string }> = {
+  ok: { icon: 'check', text: tk('Todo está respaldado') },
+  syncing: { icon: 'sync', text: tk('Respaldando…') },
+  offline: { icon: 'offline', text: tk('Sin internet. Se respaldará solo cuando vuelva.') },
+  error: { icon: 'alert', text: tk('No se pudo respaldar. Revisa tu internet e inténtalo otra vez.') },
+}
+
 function Account() {
   const cloud = useCloud()
   const [msg, setMsg] = useState('')
@@ -261,8 +272,9 @@ function Account() {
     <div className="card">
       <h2>{t('Cuenta y respaldo')}</h2>
       <p>{t('Conectado como')}{' '}<b>{cloud.email}</b>. {t('Tus datos se respaldan solos cuando hay internet.')}</p>
+      <p className={`backup backup--${cloud.state}`} role="status"><Icon name={BACKUP[cloud.state].icon} size={20} />{t(BACKUP[cloud.state].text)}</p>
       <div className="actions">
-        <button type="button" className="btn" onClick={cloud.syncNow}>{t('Sincronizar ahora')}</button>
+        <button type="button" className="btn" disabled={cloud.state === 'syncing'} onClick={cloud.syncNow}>{t('Respaldar ahora')}</button>
         <button type="button" className="btn" onClick={() => void leave()}>{t('Cerrar sesión')}</button>
       </div>
       <p className="muted">{t('Al cerrar sesión, los datos se quitan de este equipo. Siguen en tu cuenta.')}</p>

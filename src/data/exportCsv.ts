@@ -24,8 +24,8 @@ export async function exportCsv(repo: Repo): Promise<string> {
   const deposits = await repo.all<GoalDeposit>('goalDeposits')
   const goalNames = new Map(goals.map(g => [g.id, g.name]))
   const rows: (string | number)[][] = [
-    [tr('Registro'), tr('Fecha'), tr('Tipo'), tr('Categoría'), tr('Descripción'), tr('Monto (S/)'), tr('Pendiente (S/)'), tr('Cuenta')],
-    ...movs.map(m => [tr('Movimiento'), m.date, m.kind === 'income' ? tr('Ingreso') : tr('Gasto'), cats.get(m.categoryId) ?? '', m.description, soles(m.amountCents), '', accounts.get(m.accountId) ?? '']),
+    [tr('Registro'), tr('Fecha'), tr('Tipo'), tr('Categoría'), tr('Descripción'), tr('Monto (S/)'), tr('Pendiente (S/)'), tr('Cuenta'), tr('Monto (US$)')],
+    ...movs.map(m => [tr('Movimiento'), m.date, m.kind === 'income' ? tr('Ingreso') : tr('Gasto'), cats.get(m.categoryId) ?? '', m.description, soles(m.amountCents), '', accounts.get(m.accountId) ?? '', m.usdCents ? soles(m.usdCents) : '']),
     ...(await repo.all<Transfer>('transfers')).map(t => [tr('Pase entre cuentas'), t.date, '', '', `A ${accounts.get(t.toAccountId) ?? ''}`, soles(t.amountCents), '', accounts.get(t.fromAccountId) ?? '']),
     ...(await repo.all<Debt>('debts')).map(d => [tr('Deuda'), d.startDate, d.direction === 'i_owe' ? tr('Debo') : tr('Me deben'), '', d.counterparty, soles(d.originalCents), soles(debtBalance(d, pays)), '']),
     ...(await repo.all<Bill>('bills')).map(b => [tr('Pago programado'), b.dueDate, b.status === 'paid' ? tr('Pagado') : tr('Pendiente'), cats.get(b.categoryId) ?? '', b.concept, soles(b.amountCents), '', '']),

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { parseBalance } from '../../domain/accounts'
-import { monthName, periodOf } from '../../domain/dates'
+import { monthName, periodOf, shortDate } from '../../domain/dates'
 import { goalAdvice, goalsTotal, type GoalStatus } from '../../domain/goals'
 import { formatPEN, parseAmountToCents } from '../../domain/money'
 import type { Goal, GoalDeposit } from '../../domain/types'
@@ -8,6 +8,8 @@ import { useApp } from '../AppContext'
 import { GoalBar } from '../components/GoalBar'
 import { Icon } from '../components/Icon'
 import { Money } from '../components/Money'
+import { SaveButton } from '../components/SaveButton'
+import { toast } from '../toast'
 import { useAccounts } from '../hooks/useAccounts'
 import { useFinance } from '../hooks/useFinance'
 import { useSpendable } from '../hooks/useSpendable'
@@ -20,12 +22,6 @@ function longDate(iso: string): string {
   return t('{d} de {mes} de {año}', { d, mes: monthName(m), año: y })
 }
 
-/** "19 dic 2026": cabe junto al monto y al botón en el celular. */
-function shortDate(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number)
-  return `${d} ${monthName(m).slice(0, 3)} ${y}`
-}
-
 /** Crear o editar. Al editar no se toca lo separado: para eso están Separar y Sacar. */
 function GoalForm({ goal, onDone }: { goal?: Goal; onDone: () => void }) {
   const { repo, today } = useApp()
@@ -35,12 +31,12 @@ function GoalForm({ goal, onDone }: { goal?: Goal; onDone: () => void }) {
   const [due, setDue] = useState(goal?.dueDate ?? '')
   const targetCents = parseAmountToCents(target)
   const initialCents = goal ? goal.initialCents : initial.trim() ? parseBalance(initial) : 0
-  const ready = !!name.trim() && !!targetCents && initialCents !== null
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!name.trim() || !targetCents || initialCents === null) return
     await repo.put<Goal>('goals', { ...goal, name: name.trim(), targetCents, initialCents, dueDate: due || null })
+    toast(t('Meta guardada'))
     onDone()
   }
 
@@ -52,7 +48,7 @@ function GoalForm({ goal, onDone }: { goal?: Goal; onDone: () => void }) {
       <label className="field"><span>{t('¿Para cuándo? (opcional)')}</span><input className="input" type="date" min={goal ? undefined : today()} value={due} onChange={e => setDue(e.target.value)} /></label>
       {!goal && <label className="field"><span>{t('¿Cuánto ya tienes guardado? (opcional)')}</span><input className="input" inputMode="decimal" value={initial} onChange={e => setInitial(e.target.value)} placeholder="0.00" autoComplete="off" /></label>}
       <div className="actions">
-        <button type="submit" className="btn btn--primary" disabled={!ready}>{t('Guardar meta')}</button>
+        <SaveButton missing={!name.trim() ? t('Falta decir para qué ahorras.') : !targetCents || initialCents === null ? t('Falta el monto. Escribe solo números, por ejemplo 25.50.') : ''}>{t('Guardar meta')}</SaveButton>
         <button type="button" className="btn" onClick={onDone}>{t('Cancelar')}</button>
       </div>
     </form>
@@ -90,7 +86,7 @@ function AmountForm({ row, kind, freeCents, onDone }: { row: GoalStatus; kind: '
       )}
       {tooMuch && <p className="neg accounts__hint" role="alert">{t('Solo tienes {a} en esta meta.', { a: formatPEN(savedCents) })}</p>}
       <div className="actions">
-        <button type="submit" className="btn btn--primary" disabled={!cents || tooMuch}>{kind === 'in' ? t('Separar') : t('Sacar')}</button>
+        <SaveButton missing={!cents ? t('Falta el monto. Escribe solo números, por ejemplo 25.50.') : tooMuch ? t('Solo tienes {a} en esta meta.', { a: formatPEN(savedCents) }) : ''}>{kind === 'in' ? t('Separar') : t('Sacar')}</SaveButton>
         <button type="button" className="btn" onClick={() => onDone()}>{t('Cancelar')}</button>
       </div>
     </form>

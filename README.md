@@ -16,7 +16,7 @@ Keeping track of a household means school fees, university, phone plans, utiliti
 
 In Finance you type or say a sentence such as **"gasté 50 soles en comida con Yape"** ("I spent 50 soles on food with Yape"). The app works out the amount, the category, the date and the account. From those entries it answers the questions that matter: how much is left, what is due next and how much can still be spent this month.
 
-It runs on Android and Windows, keeps working without internet, and syncs between devices when there is a connection. The interface is in Spanish or English, and the amounts are in Peruvian soles.
+It runs on Android and Windows, keeps working without internet, and syncs between devices when there is a connection. The interface is in Spanish or English, and totals are in Peruvian soles. Entries can also be made in US dollars.
 
 | Phone | Budget | Savings goals |
 | --- | --- | --- |
@@ -45,6 +45,7 @@ The Android app (`.apk`) and the Windows installer (`-setup.exe`) are on the [la
 ## Features
 
 - **Entries in plain language:** a local parser understands amounts, numbers written as words, dates such as "ayer" or "el lunes", categories and accounts.
+- **Soles and dollars:** "20 dólares taxi" is converted with the day's exchange rate, which can be corrected, and keeps the original amount.
 - **"You can spend":** takes what you have, subtracts pending bills, debts and savings, and shows what is left per day.
 - **Works offline:** everything is saved on the device first and synced later.
 - **Payment reminders:** native notifications on Android and Windows before a bill is due.
@@ -64,7 +65,7 @@ The Android app (`.apk`) and the Windows installer (`-setup.exe`) are on the [la
 - **Money as integers.** Amounts are stored in cents to avoid rounding errors, and category percentages always add up to 100.
 - **Pure domain layer.** Dates, debts, budgets, goals and the sentence parser are plain TypeScript functions with no interface code.
 - **Translations loaded on demand.** Spanish text is the key, so the Spanish app carries no dictionary. The English one is a separate 35 KB file loaded only when English is chosen, and a test fails if any text in the code has no translation.
-- **Tests.** 300+ unit and component tests, plus 4 end-to-end tests. One of them fills the report with a heavy data set and checks that the PDF still has one page.
+- **Tests.** 330 unit and component tests, plus 4 end-to-end tests. One of them fills the report with a heavy data set and checks that the PDF still has one page.
 
 ## Tech stack
 

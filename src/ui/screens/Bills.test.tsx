@@ -18,7 +18,7 @@ test('crear pago mensual y marcarlo pagado genera el siguiente', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Guardar pago' }))
   expect(await screen.findByText('Pensión colegio')).toBeInTheDocument()
   await userEvent.click(within(pendientes()[0]).getByRole('button', { name: 'Marcar pagado' }))
-  expect(await screen.findByText(/2027-01-31/)).toBeInTheDocument()
+  expect(await screen.findByText(/31 ene 2027/)).toBeInTheDocument()
   expect(await ctx.repo.all<Movement>('movements')).toMatchObject([{ amountCents: 85000, date: '2026-12-17' }])
 })
 

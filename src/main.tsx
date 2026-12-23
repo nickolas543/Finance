@@ -11,6 +11,12 @@ import { initLang } from './i18n'
 if (import.meta.env.PROD && !inTauri() && 'serviceWorker' in navigator)
   window.addEventListener('load', () => void navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {}))
 
+// Mantener el dedo sobre un botón del menú no debe "despegar" un enlace ni abrir el menú del navegador.
+document.addEventListener('dragstart', e => e.preventDefault())
+document.addEventListener('contextmenu', e => {
+  if (e.target instanceof Element && e.target.closest('a[href^="/"], button')) e.preventDefault()
+})
+
 if (!introOn()) document.documentElement.classList.add('calm')
 
 void initLang().then(() =>

@@ -14,6 +14,7 @@ import { Money } from '../components/Money'
 import { PieChart } from '../components/PieChart'
 import { SpendableCard } from '../components/SpendableCard'
 import { useAccounts } from '../hooks/useAccounts'
+import { useCountUp } from '../hooks/useCountUp'
 import { useFinance } from '../hooks/useFinance'
 import { useSpendable } from '../hooks/useSpendable'
 import { pct, t } from '../../i18n'
@@ -44,6 +45,10 @@ function DueChip({ bill, today }: { bill: Bill; today: string }) {
   )
 }
 
+function Counted({ cents }: { cents: number }) {
+  return <Money cents={useCountUp(cents)} />
+}
+
 export function Dashboard() {
   const { today } = useApp()
   const navigate = useNavigate()
@@ -69,15 +74,15 @@ export function Dashboard() {
         <p className="hero__month">{t('Resumen de')}{' '}{periodLabel(period)}</p>
         <div aria-label={t('Saldo del mes')}>
           <p className="hero__label">{t('Te queda este mes')}</p>
-          <p className="hero__balance"><Money cents={f.summary.balanceCents} /></p>
+          <p className="hero__balance"><Counted cents={f.summary.balanceCents} /></p>
         </div>
         <div className="hero__pair">
           <div className="hero__stat hero__stat--in" aria-label={t('Ingresos')}>
-            <Icon name="arrowDown" size={20} />
+            <Icon name="arrowUp" size={20} />
             <p><small>{t('Ingresos')}</small><b><Money cents={f.summary.incomeCents} /></b></p>
           </div>
           <div className="hero__stat hero__stat--out" aria-label={t('Gastos')}>
-            <Icon name="arrowUp" size={20} />
+            <Icon name="arrowDown" size={20} />
             <p><small>{t('Gastos')}</small><b><Money cents={f.summary.expenseCents} /></b></p>
           </div>
         </div>

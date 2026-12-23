@@ -3,7 +3,7 @@ import { t } from '../i18n'
 
 import { ContactLinks } from './contact'
 export { CONTACT_EMAIL } from './contact'
-const UPDATED = '19 de diciembre de 2026'
+const UPDATED = '23 de diciembre de 2026'
 
 export type LegalDoc = 'privacidad' | 'terminos'
 
@@ -28,6 +28,7 @@ function Privacy() {
       <h2>{t('Dónde están y quién interviene')}</h2>
       <p>{t('Se guardan en tu equipo y en los servidores de Supabase, nuestro proveedor de nube, en São Paulo, Brasil. Los correos con códigos se envían mediante Gmail, de Google. Al crear tu cuenta aceptas ese envío de datos fuera del Perú, necesario para dar el servicio.')}</p>
       <p>{t('Si dictas con el micrófono, el reconocimiento de voz lo hace tu navegador o tu teléfono, según sus propias condiciones.')}</p>
+      <p>{t('Si anotas en dólares, la app consulta el tipo de cambio del día en un servicio público de internet (jsDelivr). No le envía ningún dato tuyo.')}</p>
       <h2>{t('Cuánto tiempo')}</h2>
       <p>{t('Mientras tengas la cuenta. Si la eliminas, tus datos se borran de inmediato del servicio. Las copias de seguridad anteriores pueden conservarlos hasta 30 días más.')}</p>
       <h2>{t('Tus derechos')}</h2>

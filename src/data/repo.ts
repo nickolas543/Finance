@@ -9,7 +9,7 @@ import type { Account, Base, Bill, Category, Debt, DebtPayment, Draft, Kind, Mov
 import { TABLES, type FinanzasDB, type TableName } from './db'
 import { t } from '../i18n'
 
-export type QuickSave = { kind: Kind; amountCents: number; categoryId: string; description: string; date: ISODate; accountId?: string }
+export type QuickSave = { kind: Kind; amountCents: number; categoryId: string; description: string; date: ISODate; accountId?: string; usdCents?: number | null }
 
 /** Lo que se tiene hoy en cada lugar al empezar; null = no lo usa. La tarjeta va como deuda positiva. */
 export type Start = { cash: number; bank: number | null; wallet: number | null; card: number | null }
@@ -106,10 +106,11 @@ export function createRepo(db: FinanzasDB, clock: () => string = () => new Date(
         categoryId: p.categoryId,
         accountId: await accountOr(p.accountId),
         description: p.description,
-        rawText: raw,
-        source: 'quick',
+        rawText: raw || null,
+        source: raw ? 'quick' : 'form',
         debtPaymentId: null,
         billId: null,
+        ...(p.usdCents ? { usdCents: p.usdCents } : {}),
       })
     },
 

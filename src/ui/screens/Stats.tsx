@@ -26,6 +26,7 @@ export function Stats() {
 
   return (
     <section>
+      <p className="lead">{t('Mira en qué se va tu dinero. Usa ◀ y ▶ para ver otros meses.')}</p>
       <div className="tabs" role="tablist">
         {KINDS.map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={period.kind === k} onClick={() => setPeriod(periodOf(today(), k))}>

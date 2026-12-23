@@ -16,6 +16,10 @@ const Bills = lazy(() => import('./screens/Bills').then(m => ({ default: m.Bills
 const Report = lazy(() => import('./screens/Report').then(m => ({ default: m.Report })))
 const Settings = lazy(() => import('./screens/Settings').then(m => ({ default: m.Settings })))
 
+/** Baja las demás pantallas mientras la persona mira Inicio, para que al tocarlas abran al instante. */
+export const preloadScreens = () =>
+  void Promise.all([import('./screens/Movements'), import('./screens/Stats'), import('./screens/Accounts'), import('./screens/Budgets'), import('./screens/Goals'), import('./screens/Debts'), import('./screens/Bills'), import('./screens/Report'), import('./screens/Settings')]).catch(() => {})
+
 const page = (el: ReactNode) => <Suspense fallback={<p className="loading">{t('Cargando…')}</p>}>{el}</Suspense>
 
 export const appRoutes = (remoteParse?: RemoteParse) => (

@@ -9,7 +9,8 @@ test('pone un límite usando el gasto habitual, lo cambia y lo quita', async () 
   await seedScenario(ctx) // Comida: S/ 762.71 en noviembre y S/ 900 en diciembre
   renderWith(ctx, <Budgets />)
   await userEvent.click(await screen.findByRole('button', { name: 'Poner límite a Comida' }))
-  expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('Falta el monto.')
   await userEvent.click(screen.getByRole('button', { name: /Usar lo habitual: S\/ 770.00/ }))
   await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 

@@ -14,7 +14,7 @@ import { CloudGate, useCloud } from './CloudGate'
 import { Layout, More } from './Layout'
 import { PinGate } from './PinGate'
 import { useLang } from './components/LangPicker'
-import { appRoutes } from './routes'
+import { appRoutes, preloadScreens } from './routes'
 import { t } from '../i18n'
 
 const db = new FinanzasDB()
@@ -56,6 +56,12 @@ function Boot() {
       setReady(true)
     })()
   }, [db, repo])
+
+  useEffect(() => {
+    if (!ready) return
+    const timer = setTimeout(preloadScreens, 2500)
+    return () => clearTimeout(timer)
+  }, [ready])
 
   if (!ready) return <p className="loading boot">{t('Cargando…')}</p>
 

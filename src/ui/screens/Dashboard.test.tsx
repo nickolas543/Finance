@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import type { Category } from '../../domain/types'
 import { Dashboard } from './Dashboard'
 import { renderWith, seedScenario, setupDb } from '../../test/render'
@@ -7,7 +7,9 @@ test('muestra saldo, deuda total y próximos pagos', async () => {
   const ctx = await setupDb()
   await seedScenario(ctx)
   renderWith(ctx, <Dashboard />)
-  expect(await screen.findByLabelText('Saldo del mes')).toHaveTextContent('S/ 500.00')
+  // La cifra sube desde cero hasta el saldo.
+  const balance = await screen.findByLabelText('Saldo del mes')
+  await waitFor(() => expect(balance).toHaveTextContent('S/ 500.00'), { timeout: 3000 })
   expect(screen.getByLabelText('Ingresos')).toHaveTextContent('S/ 3,000.00')
   expect(screen.getByLabelText('Gastos')).toHaveTextContent('S/ 2,500.00')
   expect(screen.getByLabelText('Deuda total')).toHaveTextContent('S/ 700.00')

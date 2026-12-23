@@ -1,10 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { ACCOUNT_TYPES, balanceText, balanceTotals, parseBalance, sameName, type Balance } from '../../domain/accounts'
+import { shortDate } from '../../domain/dates'
 import { formatPEN, parseAmountToCents } from '../../domain/money'
 import type { Account, Transfer } from '../../domain/types'
 import { useApp, useRows } from '../AppContext'
 import { Icon } from '../components/Icon'
 import { Money } from '../components/Money'
+import { SaveButton } from '../components/SaveButton'
+import { toast } from '../toast'
 import { useAccounts } from '../hooks/useAccounts'
 import { t as tr, tk } from '../../i18n'
 
@@ -45,8 +48,7 @@ function StartForm() {
       <AmountField label={tr('Banco (tarjeta de débito)')} value={v.bank} onChange={set('bank')} />
       <AmountField label={tr('Yape')} value={v.wallet} onChange={set('wallet')} />
       <AmountField label={tr('Tarjeta de crédito: cuánto debes')} value={v.card} onChange={set('card')} />
-      {wrong && <p className="neg" role="alert">{tr('Revisa los montos: escribe solo números, por ejemplo 250.50.')}</p>}
-      <button type="submit" className="btn btn--primary btn--block" disabled={!some || wrong}>{tr('Guardar saldos')}</button>
+      <SaveButton className="btn--block" missing={wrong ? tr('Revisa los montos: escribe solo números, por ejemplo 250.50.') : some ? '' : tr('Escribe cuánto tienes en al menos un lugar.')}>{tr('Guardar saldos')}</SaveButton>
     </form>
   )
 }
@@ -63,6 +65,7 @@ function NewAccount({ accounts, onDone }: { accounts: Account[]; onDone: () => v
     e.preventDefault()
     if (cents === null || !name.trim() || taken) return
     await repo.put<Account>('accounts', { name: name.trim(), type, initialCents: type === 'card' ? -cents : cents })
+    toast(tr('Cuenta guardada'))
     onDone()
   }
 
@@ -79,7 +82,7 @@ function NewAccount({ accounts, onDone }: { accounts: Account[]; onDone: () => v
       {taken && <p className="neg" role="alert">{tr('Ya tienes una cuenta con ese nombre.')}</p>}
       <AmountField label={type === 'card' ? tr('Cuánto debes hoy') : tr('Cuánto tienes hoy')} value={amount} onChange={setAmount} />
       <div className="actions">
-        <button type="submit" className="btn btn--primary" disabled={cents === null || !name.trim() || taken}>{tr('Guardar cuenta')}</button>
+        <SaveButton missing={!name.trim() ? tr('Falta el nombre de la cuenta.') : taken ? tr('Ya tienes una cuenta con ese nombre.') : cents === null ? tr('Falta el monto. Escribe solo números, por ejemplo 25.50.') : ''}>{tr('Guardar cuenta')}</SaveButton>
         <button type="button" className="btn" onClick={onDone}>{tr('Cancelar')}</button>
       </div>
     </form>
@@ -130,7 +133,7 @@ function TransferForm({ rows, onDone }: { rows: Balance[]; onDone: (done?: strin
       {short && <p className="level--near accounts__hint">{tr('Es más de lo que figura en {a}. Puedes guardarlo igual y corregir el saldo después.', { a: source.account.name })}</p>}
       <p className="list__sub accounts__hint">{tr('Solo lo anota aquí: el dinero lo mueves tú en tu banco o tu Yape.')}</p>
       <div className="actions">
-        <button type="submit" className="btn btn--primary" disabled={!cents}>{tr('Guardar pase')}</button>
+        <SaveButton missing={cents ? '' : tr('Falta el monto. Escribe solo números, por ejemplo 25.50.')}>{tr('Guardar pase')}</SaveButton>
         <button type="button" className="btn" onClick={() => onDone()}>{tr('Cancelar')}</button>
       </div>
     </form>
@@ -148,6 +151,7 @@ function FixBalance({ row, onDone }: { row: Balance; onDone: () => void }) {
     e.preventDefault()
     if (value === null) return
     await repo.setBalance(account, card ? -value : value, today())
+    toast(tr('Saldo corregido'))
     onDone()
   }
 
@@ -156,7 +160,7 @@ function FixBalance({ row, onDone }: { row: Balance; onDone: () => void }) {
       <AmountField label={card ? tr('¿Cuánto debes hoy en {a}?', { a: account.name }) : tr('¿Cuánto hay hoy en {a}?', { a: account.name })} value={amount} onChange={setAmount} autoFocus />
       <p className="list__sub accounts__hint">{tr('Solo cambia el saldo. No se anota como gasto ni como ingreso.')}</p>
       <div className="actions">
-        <button type="submit" className="btn btn--small btn--primary" disabled={value === null}>{tr('Guardar saldo')}</button>
+        <SaveButton className="btn--small" missing={value === null ? tr('Falta el monto. Escribe solo números, por ejemplo 25.50.') : ''}>{tr('Guardar saldo')}</SaveButton>
         <button type="button" className="btn btn--small" onClick={onDone}>{tr('Cancelar')}</button>
       </div>
     </form>
@@ -174,6 +178,7 @@ function EditAccount({ account, accounts, isMain, onDone }: { account: Account; 
     e.preventDefault()
     if (!name.trim() || taken) return
     await repo.put<Account>('accounts', { ...account, name: name.trim(), ...(main && !isMain ? { mainAt: new Date().toISOString() } : {}) })
+    toast(tr('Cambios guardados'))
     onDone()
   }
 
@@ -182,7 +187,7 @@ function EditAccount({ account, accounts, isMain, onDone }: { account: Account; 
       <div className="budget__form">
         <p>{tr('¿Eliminar {a}? Sus gastos e ingresos se conservan en Movimientos, pero su saldo deja de contar.', { a: account.name })}</p>
         <div className="actions">
-          <button type="button" className="btn btn--small btn--danger" onClick={() => void repo.softDelete('accounts', account.id)}>{tr('Sí, eliminar')}</button>
+          <button type="button" className="btn btn--small btn--danger" onClick={() => void repo.softDelete('accounts', account.id).then(() => toast(tr('Cuenta eliminada'), () => void repo.restore('accounts', account.id)))}>{tr('Sí, eliminar')}</button>
           <button type="button" className="btn btn--small" onClick={() => setConfirming(false)}>{tr('No')}</button>
         </div>
       </div>
@@ -197,7 +202,7 @@ function EditAccount({ account, accounts, isMain, onDone }: { account: Account; 
         <label className="check"><input type="checkbox" checked={main} onChange={e => setMain(e.target.checked)} />{' '}{tr('Usar cuando no diga con qué pagué')}</label>
       )}
       <div className="actions">
-        <button type="submit" className="btn btn--small btn--primary" disabled={!name.trim() || taken}>{tr('Guardar')}</button>
+        <SaveButton className="btn--small" missing={!name.trim() ? tr('Falta el nombre de la cuenta.') : taken ? tr('Ya tienes una cuenta con ese nombre.') : ''}>{tr('Guardar')}</SaveButton>
         <button type="button" className="btn btn--small" onClick={onDone}>{tr('Cancelar')}</button>
         {accounts.length > 1 && <button type="button" className="btn btn--small btn--danger" onClick={() => setConfirming(true)}>{tr('Eliminar')}</button>}
       </div>
@@ -242,7 +247,7 @@ function RecentTransfers() {
       <ul className="list accounts__passes" aria-label={tr('Últimos pases')}>
         {recent.map(t => (
           <li key={t.id}>
-            <div className="list__main"><p className="list__title">{title(t)}</p><p className="list__sub">{t.date}</p></div>
+            <div className="list__main"><p className="list__title">{title(t)}</p><p className="list__sub">{shortDate(t.date)}</p></div>
             <span className="list__amount"><Money cents={t.amountCents} /></span>
             <button type="button" className="btn btn--small" onClick={() => void repo.softDelete('transfers', t.id)} aria-label={tr('Deshacer pase de {a}', { a: title(t) })}>{tr('Deshacer')}</button>
           </li>
@@ -270,6 +275,7 @@ export function Accounts() {
   return (
     <section>
       <h1>{tr('Cuentas')}</h1>
+      <p className="lead">{tr('Dónde está tu dinero. El saldo sube y baja solo con lo que anotas.')}</p>
       <div className="card" aria-label={tr('Total en tus cuentas')}>
         <h2>{tr('Tienes en total')}</h2>
         <p className="budget__total"><Money cents={total.haveCents} /></p>

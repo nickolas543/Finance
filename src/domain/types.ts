@@ -49,6 +49,8 @@ export interface Movement extends Base {
   source: 'quick' | 'form' | 'whatsapp'
   debtPaymentId: string | null
   billId: string | null
+  /** Si se anotó en dólares, los centavos de dólar; amountCents lleva los soles ya convertidos. */
+  usdCents?: number | null
 }
 
 export interface Debt extends Base {

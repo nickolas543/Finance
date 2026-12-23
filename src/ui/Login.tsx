@@ -40,6 +40,8 @@ export function Login({ cloud, onDone }: { cloud: CloudClient; onDone: (email: s
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
+  /** Cada intento vuelve a mover el aviso, aunque diga lo mismo. */
+  const [tries, setTries] = useState(0)
   const [legal, setLegal] = useState<LegalDoc | null>(null)
 
   const mail = email.trim().toLowerCase()
@@ -100,6 +102,7 @@ export function Login({ cloud, onDone }: { cloud: CloudClient; onDone: (email: s
 
   function submit(e: FormEvent) {
     e.preventDefault()
+    setTries(n => n + 1)
     const missing = problem()
     if (missing) return setError(missing)
     if (repeats && password !== repeat) return setError(t('Las contraseñas no coinciden.'))
@@ -175,14 +178,14 @@ export function Login({ cloud, onDone }: { cloud: CloudClient; onDone: (email: s
               </p>
             </>
           )}
-          <button type="submit" className="btn btn--primary btn--block" disabled={busy}>{busy ? t('Un momento…') : copy[mode].action}</button>
+          <p key={tries} className="pin__error auth__error" role="alert">{error}</p>
+          <button type="submit" className="btn btn--primary btn--block" disabled={busy}>{busy ? <><span className="spin" aria-hidden="true" />{t('Un momento…')}</> : copy[mode].action}</button>
           {asksCode && <button type="button" className="btn btn--ghost btn--block auth__alt" disabled={busy} onClick={again}>{t('Enviar otro código')}</button>}
           <button type="button" className="btn btn--ghost btn--block auth__alt" disabled={busy} onClick={() => go(mode === 'login' ? 'signup' : 'login')}>
             {mode === 'login' ? t('Crear una cuenta nueva') : mode === 'signup' ? t('Ya tengo cuenta') : t('Volver a entrar')}
           </button>
           {mode === 'login' && <p className="auth__forgot"><button type="button" className="link" onClick={() => go('forgot')}>{t('Olvidé mi contraseña')}</button></p>}
         </form>
-        <p className="pin__error" role="alert">{error}</p>
       </div>
     </main>
   )

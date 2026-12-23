@@ -89,7 +89,8 @@
 
 @page { size: A4 portrait; margin: 0; }
 @media print {
-  .nav, .no-print, .sync { display: none !important; }
+  *, *::before, *::after { animation: none !important; }
+  .nav, .no-print { display: none !important; }
   .shell { display: block; }
   .content { padding: 0; max-width: none; }
   body, :root { background: #fff; }

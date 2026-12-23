@@ -1,10 +1,13 @@
 import { useState, type FormEvent } from 'react'
+import { shortDate } from '../../domain/dates'
 import { debtBalance, debtProgressPct, debtStatus, totalDebt } from '../../domain/debts'
 import { parseAmountToCents } from '../../domain/money'
 import type { Debt, DebtPayment } from '../../domain/types'
 import { useApp, useRows } from '../AppContext'
 import { AccountField } from '../components/AccountField'
 import { Money } from '../components/Money'
+import { SaveButton } from '../components/SaveButton'
+import { toast } from '../toast'
 import { Icon } from '../components/Icon'
 import { t } from '../../i18n'
 
@@ -31,6 +34,7 @@ function NewDebtForm({ direction, onDone }: { direction: Direction; onDone: () =
       dueDate: due || null,
       installments: installments ? Number(installments) : null,
     })
+    toast(t('Deuda guardada'))
     onDone()
   }
 
@@ -45,7 +49,7 @@ function NewDebtForm({ direction, onDone }: { direction: Direction; onDone: () =
       </div>
       <label className="field"><span>{t('Fecha límite (opcional)')}</span><input className="input" type="date" value={due} onChange={e => setDue(e.target.value)} /></label>
       <div className="actions">
-        <button type="submit" className="btn btn--primary" disabled={!cents || !who.trim()}>{t('Guardar deuda')}</button>
+        <SaveButton missing={!who.trim() ? t('Falta el nombre de la persona o del banco.') : cents ? '' : t('Falta el monto. Escribe solo números, por ejemplo 25.50.')}>{t('Guardar deuda')}</SaveButton>
         <button type="button" className="btn" onClick={onDone}>{t('Cancelar')}</button>
       </div>
     </form>
@@ -68,6 +72,7 @@ function DebtCard({ d, pays }: { d: Debt; pays: DebtPayment[] }) {
     e.preventDefault()
     if (!cents) return
     await repo.addDebtPayment(d.id, cents, date, accountId)
+    toast(t('Abono guardado'))
     setPaying(false)
     setAmount('')
   }
@@ -82,8 +87,8 @@ function DebtCard({ d, pays }: { d: Debt; pays: DebtPayment[] }) {
       <p className="muted" style={{ margin: '0.2rem 0 0.6rem' }}>
         {t('Total')}{' '}<Money cents={d.originalCents} />
         {d.interestPct !== null && t(' · {a} % interés', { a: d.interestPct })}
-        {d.installments !== null && ` · ${d.installments} cuotas`}
-        {d.dueDate && ` · vence ${d.dueDate}`}
+        {d.installments !== null && t(' · {a} cuotas', { a: d.installments })}
+        {d.dueDate && t(' · vence {a}', { a: shortDate(d.dueDate) })}
       </p>
       <div className="bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${pct}%` }} /></div>
       <div className="row" style={{ justifyContent: 'space-between', margin: '0.4rem 0 0.8rem' }}>
@@ -99,7 +104,7 @@ function DebtCard({ d, pays }: { d: Debt; pays: DebtPayment[] }) {
           </div>
           <AccountField label={d.direction === 'i_owe' ? t('Pagaste con') : t('Entró a')} value={accountId} onChange={setAccountId} />
           <div className="actions">
-            <button type="submit" className="btn btn--primary" disabled={!cents}>{t('Guardar abono')}</button>
+            <SaveButton missing={cents ? '' : t('Falta el monto. Escribe solo números, por ejemplo 25.50.')}>{t('Guardar abono')}</SaveButton>
             <button type="button" className="btn" onClick={() => setPaying(false)}>{t('Cancelar')}</button>
           </div>
         </form>
@@ -113,13 +118,13 @@ function DebtCard({ d, pays }: { d: Debt; pays: DebtPayment[] }) {
           {mine.length > 0 && (
             <button type="button" className="btn" onClick={() => setShowPays(s => !s)}>{showPays ? t('Ocultar abonos ({n})', { n: mine.length }) : t('Ver abonos ({n})', { n: mine.length })}</button>
           )}
-          <button type="button" className="btn btn--danger" onClick={() => void repo.softDelete('debts', d.id)}>{t('Eliminar')}</button>
+          <button type="button" className="btn btn--danger" onClick={() => void repo.softDelete('debts', d.id).then(() => toast(t('Eliminaste {a}', { a: d.counterparty }), () => void repo.restore('debts', d.id)))}>{t('Eliminar')}</button>
         </div>
       )}
       {showPays && (
         <ul className="list">
           {mine.map(p => (
-            <li key={p.id}><span className="list__main">{p.date}</span><span className="list__amount"><Money cents={p.amountCents} /></span></li>
+            <li key={p.id}><span className="list__main">{shortDate(p.date)}</span><span className="list__amount"><Money cents={p.amountCents} /></span></li>
           ))}
         </ul>
       )}
@@ -142,6 +147,7 @@ export function Debts() {
   return (
     <section>
       <h1>{t('Deudas')}</h1>
+      <p className="lead">{t('Anota lo que debes o te deben. Con cada abono la app baja lo que falta.')}</p>
       <div className="tabs" role="tablist">
         <button type="button" role="tab" aria-selected={direction === 'i_owe'} onClick={() => setDirection('i_owe')}>{t('Debo ·')}{' '}<Money cents={totals.iOweCents} /></button>
         <button type="button" role="tab" aria-selected={direction === 'owed_to_me'} onClick={() => setDirection('owed_to_me')}>{t('Me deben ·')}{' '}<Money cents={totals.owedToMeCents} /></button>

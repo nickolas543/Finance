@@ -7,6 +7,8 @@ import type { Category, Movement } from '../../domain/types'
 import { useApp, useRows } from '../AppContext'
 import { BudgetBar } from '../components/BudgetBar'
 import { Money } from '../components/Money'
+import { SaveButton } from '../components/SaveButton'
+import { toast } from '../toast'
 import { t } from '../../i18n'
 
 function LimitForm({ category, usual, onDone }: { category: Category; usual: number | null; onDone: () => void }) {
@@ -16,6 +18,7 @@ function LimitForm({ category, usual, onDone }: { category: Category; usual: num
 
   async function save(budgetCents: number | null) {
     await repo.put<Category>('categories', { ...category, budgetCents })
+    toast(budgetCents ? t('Límite guardado') : t('Límite quitado'))
     onDone()
   }
   function submit(e: FormEvent) {
@@ -35,7 +38,7 @@ function LimitForm({ category, usual, onDone }: { category: Category; usual: num
         </button>
       )}
       <div className="actions">
-        <button type="submit" className="btn btn--small btn--primary" disabled={!cents}>{t('Guardar')}</button>
+        <SaveButton className="btn--small" missing={cents ? '' : t('Falta el monto. Escribe solo números, por ejemplo 25.50.')}>{t('Guardar')}</SaveButton>
         <button type="button" className="btn btn--small" onClick={onDone}>{t('Cancelar')}</button>
         {!!category.budgetCents && <button type="button" className="btn btn--small btn--danger" onClick={() => void save(null)}>{t('Quitar límite')}</button>}
       </div>

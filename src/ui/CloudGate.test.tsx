@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CloudGate, useCloud } from './CloudGate'
 import { useApp } from './AppContext'
+import { SyncNotice } from './components/SyncNotice'
 import { Settings } from './screens/Settings'
 import { renderWith, setupDb } from '../test/render'
 import { hashPin, type StoredPin } from '../security/pin'
@@ -269,3 +270,21 @@ test('un fallo del servidor no borra nada', async () => {
 function SyncState() {
   return <p>{useCloud()?.state}</p>
 }
+
+test('el respaldo no se muestra mientras funciona; si falla avisa con palabras y deja reintentar', async () => {
+  const ctx = await setupDb()
+  let broken = false
+  const store: RemoteStore = { upsert: async () => {}, pullSince: async () => { if (broken) throw new Error('red'); return [] } }
+  const Retry = () => <button type="button" onClick={() => useCloudRef.current?.syncNow()}>forzar</button>
+  const useCloudRef: { current: ReturnType<typeof useCloud> } = { current: null }
+  const Grab = () => { useCloudRef.current = useCloud(); return null }
+  renderWith(ctx, <CloudGate cloud={fakeCloud('papa@example.com')} store={store}><Grab /><SyncNotice /><Retry /></CloudGate>)
+  await screen.findByRole('button', { name: 'forzar' })
+  expect(screen.queryByText(/No se pudo guardar la copia/)).toBeNull()
+  broken = true
+  await userEvent.click(screen.getByRole('button', { name: 'forzar' }))
+  expect(await screen.findByText(/No se pudo guardar la copia en internet/)).toBeInTheDocument()
+  broken = false
+  await userEvent.click(await screen.findByRole('button', { name: 'Reintentar' }))
+  await waitFor(() => expect(screen.queryByText(/No se pudo guardar la copia/)).toBeNull())
+})

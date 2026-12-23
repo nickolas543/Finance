@@ -20,14 +20,18 @@ test('escribir, confirmar y ver total del mes', async () => {
   expect(box()).toHaveValue('')
 })
 
-test('sin categoría muestra botones y Guardar deshabilitado', async () => {
+test('sin categoría, Guardar dice qué falta y no guarda nada', async () => {
   const ctx = await setupDb()
   renderWith(ctx, <QuickEntry />)
   await userEvent.type(box(), '80 regalo{enter}')
   expect(await screen.findByText('S/ 80.00')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('Falta elegir la categoría')
+  expect(await ctx.repo.all('movements')).toHaveLength(0)
   await userEvent.click(screen.getByRole('button', { name: /Otros$/ }))
-  expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled()
+  expect(screen.queryByRole('alert')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+  expect(await screen.findByText(/llevas S\/ 80.00 en Otros/i)).toBeInTheDocument()
 })
 
 test('corregir categoría aprende la palabra', async () => {
@@ -94,4 +98,81 @@ test('con presupuesto dice cuánto queda y avisa al pasarse', async () => {
   }
   expect(await spend('50 soles comida')).toHaveTextContent('Guardado. Llevas S/ 50.00 de S/ 100.00 en Comida este mes. Te quedan S/ 50.00.')
   expect(await spend('80 soles comida')).toHaveTextContent('Llevas S/ 130.00 de S/ 100.00 en Comida este mes. Te pasaste por S/ 30.00.')
+})
+
+test('enviar la casilla vacía explica qué escribir', async () => {
+  const ctx = await setupDb()
+  renderWith(ctx, <QuickEntry />)
+  await userEvent.click(screen.getByRole('button', { name: 'Interpretar' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('Escribe primero cuánto y en qué')
+})
+
+test('se puede llenar paso a paso, sin escribir ninguna frase', async () => {
+  const ctx = await setupDb()
+  renderWith(ctx, <QuickEntry />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Anotar un gasto' }))
+  await userEvent.type(screen.getByLabelText('Monto'), '15')
+  await userEvent.click(screen.getByRole('button', { name: 'Comida' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+  await screen.findByText(/llevas S\/ 15.00 en Comida/i)
+  expect(await ctx.repo.all<Movement>('movements')).toMatchObject([{ amountCents: 1500, rawText: null, source: 'form', description: 'Comida' }])
+})
+
+describe('dólares', () => {
+  const reply = (pen: number) => vi.fn(async () => ({ json: async () => ({ usd: { pen } }) }))
+  afterEach(() => vi.unstubAllGlobals())
+
+  test('convierte con el cambio del día y guarda los dos montos', async () => {
+    const fetched = reply(3.4794)
+    vi.stubGlobal('fetch', fetched)
+    const ctx = await setupDb()
+    renderWith(ctx, <QuickEntry />)
+    await userEvent.type(box(), '20 dólares taxi{enter}')
+    expect(await screen.findByText('US$ 20.00')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText(/Tipo de cambio/)).toHaveValue('3.479'))
+    expect(screen.getByText('S/ 69.58')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await screen.findByText(/llevas S\/ 69.58 en Transporte/i)
+    expect(await ctx.repo.all<Movement>('movements')).toMatchObject([{ amountCents: 6958, usdCents: 2000, rawText: '20 dólares taxi' }])
+    expect(fetched).toHaveBeenCalledTimes(1)
+  })
+
+  test('sin internet pide el cambio y recuerda el que se escribió', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline') }))
+    const ctx = await setupDb()
+    renderWith(ctx, <QuickEntry />)
+    await userEvent.type(box(), '$10 comida{enter}')
+    await userEvent.click(await screen.findByRole('button', { name: 'Guardar' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Falta el tipo de cambio')
+    await userEvent.type(screen.getByLabelText(/Tipo de cambio/), '3,5')
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await screen.findByText(/llevas S\/ 35.00 en Comida/i)
+    await userEvent.type(box(), '20 usd comida{enter}')
+    await waitFor(() => expect(screen.getByLabelText(/Tipo de cambio/)).toHaveValue('3.5'))
+  })
+
+  test('si el cambio viene en camino, Guardar lo dice y después deja guardar', async () => {
+    const ctx = await setupDb()
+    let arrive = () => {}
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(done => { arrive = () => done({ json: async () => ({ usd: { pen: 3.5 } }) }) })))
+    renderWith(ctx, <QuickEntry />)
+    await userEvent.type(box(), '20 dólares taxi{enter}')
+    await userEvent.click(await screen.findByRole('button', { name: 'Guardar' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Estamos buscando el tipo de cambio')
+    expect(await ctx.repo.all('movements')).toHaveLength(0)
+    arrive()
+    expect(await screen.findByText('S/ 70.00')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(async () => expect(await ctx.repo.all('movements')).toMatchObject([{ amountCents: 7000, usdCents: 2000 }]))
+  })
+
+  test('un gasto en soles no lleva el campo de dólares', async () => {
+    const ctx = await setupDb()
+    renderWith(ctx, <QuickEntry />)
+    await userEvent.type(box(), '50 soles comida{enter}')
+    await userEvent.click(await screen.findByRole('button', { name: 'Guardar' }))
+    await screen.findByText(/llevas/i)
+    expect((await ctx.repo.all<Movement>('movements'))[0]).not.toHaveProperty('usdCents')
+  })
 })
