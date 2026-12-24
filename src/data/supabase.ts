@@ -1,19 +1,19 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { createClient, isAuthRetryableFetchError, type SupabaseClient } from '@supabase/supabase-js'
 import type { Access } from '../domain/access'
 import type { PushRow } from '../push/subscribe'
 import type { StoredPin } from '../security/pin'
 import type { RemoteStore } from './sync'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
-const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+const key = import.meta.env.VITE_SUPABASE_KEY as string | undefined
 
 /** Si no hay variables de Supabase, la app funciona solo en este equipo. */
-export const cloudConfigured = Boolean(url && anonKey)
+export const cloudConfigured = Boolean(url && key)
 
 let client: SupabaseClient | null = null
 export function getSupabase(): SupabaseClient | null {
   if (!cloudConfigured) return null
-  client ??= createClient(url!, anonKey!, { auth: { persistSession: true, autoRefreshToken: true } })
+  client ??= createClient(url!, key!, { auth: { persistSession: true, autoRefreshToken: true } })
   return client
 }
 
@@ -45,6 +45,7 @@ export function supabaseStore(sb: SupabaseClient): RemoteStore {
 
 /** Lo mínimo que la app necesita de la nube (fácil de simular en pruebas). */
 export interface CloudClient {
+  /** null: no hay sesión. Error 'offline': hay una guardada, pero sin internet no se puede renovar. */
   sessionEmail(): Promise<string | null>
   /** Errores: Error(message = código de Supabase Auth, p. ej. invalid_credentials). */
   signIn(email: string, password: string): Promise<void>
@@ -86,7 +87,9 @@ export function supabaseCloud(sb: SupabaseClient): CloudClient {
   }
   return {
     async sessionEmail() {
-      const { data } = await sb.auth.getSession()
+      const { data, error } = await sb.auth.getSession()
+      // La sesión se renueva cada hora: sin internet no se puede, pero eso no significa que esté cerrada.
+      if (!data.session && isAuthRetryableFetchError(error)) throw new Error('offline')
       return data.session?.user.email ?? null
     },
     async signIn(email, password) {

@@ -40,7 +40,8 @@ function fakeRemote() {
       if (store.fail) throw new Error('offline')
       const t = tables.get(table) ?? new Map()
       tables.set(table, t)
-      for (const r of rows) t.set(r.id as string, { ...r, synced_at: new Date(Date.UTC(2026, 0, 1, 0, 0, ++clock)).toISOString() })
+      // Igual que el servidor (0008_newest_wins.sql): lo más viejo se ignora.
+      for (const r of rows) if (!((t.get(r.id as string)?.updated_at as string) > (r.updated_at as string))) t.set(r.id as string, { ...r, synced_at: new Date(Date.UTC(2026, 0, 1, 0, 0, ++clock)).toISOString() })
     },
     async pullSince(table, householdId, since) {
       if (store.fail) throw new Error('offline')
@@ -52,9 +53,9 @@ function fakeRemote() {
   return store
 }
 
-async function device(name: string, hid = 'h1') {
+async function device(name: string, hid = 'h1', clock = () => new Date().toISOString()) {
   const db = new FinanzasDB(`${name}-${Math.random()}`)
-  const repo = createRepo(db, () => new Date().toISOString())
+  const repo = createRepo(db, clock)
   await repo.ensureSeed(hid)
   return { db, repo }
 }
@@ -96,6 +97,30 @@ test('un cambio hecho mientras se sube sigue pendiente', async () => {
   }
   await createSync(a.db, remote).syncOnce()
   expect(await a.db.categories.where('dirty').equals(1).count()).toBe(1)
+})
+
+test('dos equipos cambian lo mismo y uno estaba sin internet: los dos terminan con el más reciente', async () => {
+  const remote = fakeRemote()
+  let now = '2026-01-01T09:00:00.000Z'
+  const [a, b] = [await device('a', 'h1', () => now), await device('b', 'h1', () => now)]
+  const [sa, sb] = [createSync(a.db, remote), createSync(b.db, remote)]
+  const names = async () => [(await a.repo.all<Goal>('goals'))[0].name, (await b.repo.all<Goal>('goals'))[0].name]
+  const g = await a.repo.put<Goal>('goals', { name: 'original', targetCents: 300000, initialCents: 0, dueDate: null })
+  await sa.syncOnce(); await sb.syncOnce()
+  now = '2026-01-01T10:00:00.000Z'
+  await a.repo.put<Goal>('goals', { ...g, name: 'viejo' })
+  now = '2026-01-01T11:00:00.000Z'
+  await b.repo.put<Goal>('goals', { ...g, name: 'nuevo' })
+  await sb.syncOnce(); await sa.syncOnce(); await sb.syncOnce()
+  expect(await names()).toEqual(['nuevo', 'nuevo'])
+  // Aunque el otro equipo tenga el reloj adelantado, se puede corregir y borrar.
+  now = '2026-01-01T08:00:00.000Z'
+  await a.repo.put<Goal>('goals', { ...g, name: 'corregido' })
+  await sa.syncOnce(); await sb.syncOnce()
+  expect(await names()).toEqual(['corregido', 'corregido'])
+  await b.repo.softDelete('goals', g.id)
+  await sb.syncOnce(); await sa.syncOnce()
+  expect(await a.repo.all<Goal>('goals')).toEqual([])
 })
 
 describe('adoptHousehold', () => {

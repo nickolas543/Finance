@@ -25,9 +25,15 @@ export function createRepo(db: FinanzasDB, clock: () => string = () => new Date(
     return h.value as string
   }
 
-  async function put<T extends Base>(t: TableName, row: Draft<T> & Partial<Base>): Promise<T> {
+  /** Siempre posterior a la versión anterior: si otro equipo tiene el reloj adelantado, este cambio igual gana. */
+  function stamp(previous?: string): string {
     const now = clock()
+    return previous && now <= previous ? new Date(Date.parse(previous) + 1).toISOString() : now
+  }
+
+  async function put<T extends Base>(t: TableName, row: Draft<T> & Partial<Base>): Promise<T> {
     const existing = row.id ? await table(t).get(row.id) : undefined
+    const now = stamp(existing?.updatedAt)
     const full = {
       ...existing,
       ...row,
@@ -49,7 +55,8 @@ export function createRepo(db: FinanzasDB, clock: () => string = () => new Date(
   }
 
   async function setDeleted(t: TableName, id: string, deletedAt: string | null) {
-    await table(t).update(id, { deletedAt, updatedAt: clock(), dirty: 1 })
+    const updatedAt = stamp((await table(t).get(id))?.updatedAt)
+    await table(t).update(id, { deletedAt, updatedAt, dirty: 1 })
   }
 
   /** La cuenta elegida o, si no se eligió ninguna, la principal. */

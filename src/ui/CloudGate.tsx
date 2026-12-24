@@ -55,8 +55,13 @@ export function CloudGate({ cloud, store, children }: Props) {
   const guarded = useMemo(() => ({ ...app, repo: guardRepo(repo, () => expired(access.current), () => setBlocked(true)) }), [app, repo])
 
   useEffect(() => {
-    if (cloud) void cloud.sessionEmail().then(setEmail)
-  }, [cloud])
+    if (!cloud) return
+    void (async () => {
+      // Un equipo que ya entró abre con lo guardado, sin esperar a internet; la sesión se revisa después.
+      const known = (await db.meta.get('email'))?.value as string | undefined
+      setEmail(known ?? (await cloud.sessionEmail().catch(() => null)))
+    })()
+  }, [cloud, db])
 
   /** Vacía el equipo para que la próxima persona que entre no vea nada de esta cuenta. */
   const leave = useCallback(async () => {
@@ -86,6 +91,16 @@ export function CloudGate({ cloud, store, children }: Props) {
       applyAccess(a)
     }
 
+    /** Si la sesión se cerró desde otro equipo (al cambiar la contraseña), pide entrar de nuevo; los datos quedan. */
+    const signedIn = async (): Promise<boolean> => {
+      if (await cloud.sessionEmail()) return true
+      if (stop) return false
+      await db.meta.delete('email')
+      setReady(false)
+      setEmail(null)
+      return false
+    }
+
     /** Si la cuenta se eliminó desde otro equipo, también se vacía este (y devuelve true). */
     const failed = async (): Promise<boolean> => {
       if (stop) return false
@@ -102,6 +117,7 @@ export function CloudGate({ cloud, store, children }: Props) {
       if (!navigator.onLine) return setState('offline')
       setState('syncing')
       try {
+        if (!(await signedIn())) return
         await loadAccess()
         await pushPin(db, cloud)
         await s.syncOnce()
@@ -116,9 +132,16 @@ export function CloudGate({ cloud, store, children }: Props) {
       // Último plan conocido, para cuando no hay internet.
       const saved = (await db.meta.get('access'))?.value as Access | undefined
       if (saved && !stop) applyAccess(saved)
-      // Se espera siempre antes de mostrar la app: si no, pediría crear un PIN que ya existe.
+      const [known, pin] = await db.meta.bulkGet(['email', 'pin'])
+      if (known?.value === email && pin) {
+        if (stop) return
+        setReady(true)
+        if (!navigator.onLine) return setState('offline')
+      }
+      // Sin PIN en el equipo se espera antes de mostrar la app: si no, pediría crear uno que ya existe.
       const pinReady = syncPin(db, cloud).catch(() => {})
       try {
+        if (!(await signedIn())) return
         const localId = (await db.meta.get('householdId'))?.value as string
         const hid = await cloud.joinHousehold(localId)
         await adoptHousehold(db, hid)
@@ -130,6 +153,8 @@ export function CloudGate({ cloud, store, children }: Props) {
         }
         if (!expired(access.current) && (await dedupeCategories(repo)) + (await dedupeAccounts(repo)) > 0) await s.syncOnce()
         await pinReady
+        if (stop) return
+        await db.meta.put({ key: 'email', value: email })
         setState('ok')
       } catch {
         await pinReady

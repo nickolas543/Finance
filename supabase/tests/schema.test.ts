@@ -31,6 +31,7 @@ beforeAll(async () => {
   await db.exec(sql('./0005_transfers.sql'))
   await db.exec(sql('./0006_goals.sql'))
   await db.exec(sql('./0007_dollars.sql'))
+  await db.exec(sql('./0008_newest_wins.sql'))
 }, 60_000)
 
 afterAll(() => db.close())
@@ -101,6 +102,23 @@ test('synced_at lo pone el servidor y avanza en cada cambio', async () => {
     await db.query(`update categories set name = 'Salud y farmacia' where id = $1`, [c])
     const second = (await db.query<{ s: Date }>('select synced_at as s from categories where id = $1', [c])).rows[0].s
     expect(second.getTime()).toBeGreaterThan(first.getTime())
+  })
+})
+
+test('un cambio más viejo no pisa a uno más nuevo', async () => {
+  const c = 'c5555555-5555-4555-8555-555555555555'
+  const save = (name: string, at: string) =>
+    db.query(
+      `insert into categories (id, household_id, created_at, updated_at, name, icon, color, kind)
+       values ($1, $2, $4, $4, $3, 'x', '#000', 'expense')
+       on conflict (id) do update set name = excluded.name, updated_at = excluded.updated_at`,
+      [c, H1, name, at],
+    )
+  await as(U1, async () => {
+    await save('original', '2026-01-01T09:00:00Z')
+    await save('nuevo', '2026-01-01T11:00:00Z')
+    await save('viejo', '2026-01-01T10:00:00Z')
+    expect((await db.query('select name from categories where id = $1', [c])).rows).toEqual([{ name: 'nuevo' }])
   })
 })
 

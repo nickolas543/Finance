@@ -6,7 +6,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
 const env = Object.fromEntries(readFileSync('.env.local', 'utf8').split(/\r?\n/).filter(l => l.includes('=')).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).replace(/^"|"$/g, '')]))
-const client = () => createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY, { auth: { persistSession: false } })
+const client = () => createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_KEY, { auth: { persistSession: false } })
 const run = randomBytes(4).toString('hex')
 const TABLES = ['categories', 'accounts', 'movements', 'debts', 'debt_payments', 'bills', 'transfers', 'goals', 'goal_deposits']
 let failed = 0
@@ -69,9 +69,10 @@ try {
   check('nadie lee los códigos', !!(await b.sb.from('activation_codes').select('*')).error)
   check('un código inventado se rechaza', (await b.sb.rpc('redeem_code', { code: 'AAAA-BBBB-CCCC' })).error?.message === 'invalid_code')
 
+  must(await a.sb.from('movements').upsert({ ...own.movements, description: 'viejo', updated_at: '2000-01-01T00:00:00Z' }))
   const phone2 = client()
   must(await phone2.auth.signInWithPassword({ email: a.email, password: a.password }))
-  check('A entra en otro equipo y ve sus datos', must(await phone2.from('movements').select('description'))[0]?.description === 'secreto')
+  check('A entra en otro equipo y ve sus datos, sin que uno viejo los pise', must(await phone2.from('movements').select('description'))[0]?.description === 'secreto')
 
   must(await b.sb.rpc('delete_my_account')); b.alive = false
   check('B elimina su cuenta y ya no puede entrar', !!(await client().auth.signInWithPassword({ email: b.email, password: b.password })).error)

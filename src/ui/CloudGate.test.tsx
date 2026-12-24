@@ -6,7 +6,8 @@ import { SyncNotice } from './components/SyncNotice'
 import { Settings } from './screens/Settings'
 import { renderWith, setupDb } from '../test/render'
 import { hashPin, type StoredPin } from '../security/pin'
-import type { CloudClient } from '../data/supabase'
+import { supabaseCloud, type CloudClient } from '../data/supabase'
+import { AuthRetryableFetchError, type SupabaseClient } from '@supabase/supabase-js'
 import type { RemoteStore } from '../data/sync'
 
 const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString()
@@ -254,6 +255,45 @@ test('al volver a entrar, el PIN de la cuenta ya está en el equipo', async () =
   await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
   await screen.findByRole('button', { name: 'Cerrar sesión' })
   expect((await ctx.db.meta.get('pin'))!.value).toEqual(pin)
+})
+
+test('sin internet, un equipo que ya entró abre directo, sin esperar ni pedir la sesión', async () => {
+  const ctx = await setupDb()
+  const cloud = fakeCloud('papa@example.com')
+  await ctx.db.meta.put({ key: 'pin', value: await hashPin('4821') })
+  const gate = () => renderWith(ctx, <CloudGate cloud={cloud} store={emptyStore}><SyncState /></CloudGate>)
+  const first = gate()
+  await screen.findByText('ok')
+  first.unmount()
+  const never = () => new Promise<never>(() => {}) // así se comporta la red caída: tarda y no responde
+  Object.assign(cloud, { sessionEmail: never, pin: never, joinHousehold: never, access: never })
+  const second = gate()
+  expect(await screen.findByText('syncing')).toBeInTheDocument()
+  second.unmount()
+  const offline = async () => { throw new Error('offline') }
+  Object.assign(cloud, { sessionEmail: offline, pin: offline })
+  gate()
+  expect(await screen.findByText('error')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Tu correo')).toBeNull()
+})
+
+test('si la sesión se cerró desde otro equipo pide entrar y no borra los datos', async () => {
+  const ctx = await setupDb()
+  const cloud = fakeCloud('papa@example.com')
+  renderWith(ctx, <CloudGate cloud={cloud} store={emptyStore}><SyncState /></CloudGate>)
+  await screen.findByText('ok')
+  await ctx.repo.put('bills', { concept: 'Luz' } as never)
+  await cloud.signOut()
+  window.dispatchEvent(new Event('online'))
+  expect(await screen.findByLabelText('Tu correo')).toBeInTheDocument()
+  expect(await ctx.db.bills.count()).toBe(1)
+  expect(await ctx.db.meta.get('email')).toBeUndefined()
+})
+
+test('una sesión vencida sin internet no se confunde con una cerrada', async () => {
+  const session = (error: Error | null) => supabaseCloud({ auth: { getSession: async () => ({ data: { session: null }, error }) } } as unknown as SupabaseClient).sessionEmail()
+  await expect(session(new AuthRetryableFetchError('Failed to fetch', 0))).rejects.toThrow('offline')
+  expect(await session(null)).toBeNull()
 })
 
 test('un fallo del servidor no borra nada', async () => {

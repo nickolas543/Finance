@@ -65,7 +65,7 @@ The Android app (`.apk`) and the Windows installer (`-setup.exe`) are on the [la
 - **Money as integers.** Amounts are stored in cents to avoid rounding errors, and category percentages always add up to 100.
 - **Pure domain layer.** Dates, debts, budgets, goals and the sentence parser are plain TypeScript functions with no interface code.
 - **Translations loaded on demand.** Spanish text is the key, so the Spanish app carries no dictionary. The English one is a separate 35 KB file loaded only when English is chosen, and a test fails if any text in the code has no translation.
-- **Tests.** 330 unit and component tests, plus 4 end-to-end tests. One of them fills the report with a heavy data set and checks that the PDF still has one page.
+- **Tests.** 335 unit and component tests, plus 4 end-to-end tests. One of them fills the report with a heavy data set and checks that the PDF still has one page.
 
 ## Tech stack
 
@@ -109,7 +109,7 @@ npm run test:e2e     # end-to-end tests
 npm run build        # production build in dist/
 ```
 
-To turn on the cloud, copy `.env.example` to `.env.local` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. The [setup guide](docs/setup.md) covers the database, emails, reminders and the Android and Windows builds.
+To turn on the cloud, copy `.env.example` to `.env.local` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY`. The [setup guide](docs/setup.md) covers the database, emails, reminders and the Android and Windows builds.
 
 ## License
 
